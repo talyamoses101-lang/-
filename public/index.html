@@ -121,13 +121,13 @@ const hrs=s=>{const t=x=>{const[h,m]=(x||'0:0').split(':');return +h*60+ +m};let
 function calc(k){
   const m=month(k),st=S.settings,has=!!S.months[k];
   const hours=m.shifts.reduce((t,s)=>t+hrs(s),0),gross=hours*st.rate,est=gross*(1-st.deduct/100);
-  const isEst=false,salary=+m.income||0,extra=m.items.filter(i=>i.kind==='extra').reduce((t,i)=>t+ +i.amt,0),inc=salary+extra;
-  const rent=m.rent!=null?+m.rent:st.rent,maaser=m.maaser?inc*st.maaserPct/100:0;
+  const isEst=false,salary=+m.income||0,extra=m.items.filter(i=>i.kind==='extra').reduce((t,i)=>t+ +i.amt,0),extraM=m.items.filter(i=>i.kind==='extra'&&i.maaser).reduce((t,i)=>t+ +i.amt,0),inc=salary+extra;
+  const rent=m.rent!=null?+m.rent:st.rent,maaser=m.maaser?(salary+extraM)*st.maaserPct/100:0;
   const sum=f=>m.items.filter(f).reduce((t,i)=>t+ +i.amt,0);
   const living=sum(i=>i.kind==='living'),vari=sum(i=>i.kind==='variable');
   const livIn=+m.livIn||0,open=k>=thisKey;
   const save=inc-rent-maaser-livIn-vari;
-  return{m,has,salary,extra,hours,gross,est,isEst,inc,rent,maaser,living,livIn,vari,save,open,exp:rent+maaser+livIn+vari};
+  return{m,has,salary,extra,extraM,hours,gross,est,isEst,inc,rent,maaser,living,livIn,vari,save,open,exp:rent+maaser+livIn+vari};
 }
 function totals(){
   let saved=0,n=0;
@@ -343,9 +343,10 @@ function vMonth(){
       <label>ממה<input id="eNote" placeholder="מלגה" value="${xv('note','')}"></label>
       <label>סכום (₪)<input id="eAmt" type="number" inputmode="decimal" min="0" step="0.01" required value="${xv('amt','')}"></label>
       <label>תאריך<input id="eDate" type="date" value="${xv('date',dflt)}"></label>
+      <label class="chk" style="align-self:center"><input type="checkbox" id="eMaaser" ${xi&&xi.maaser?'checked':''}> להפריש מעשר</label>
       <button>${xi?'שמירת השינוי':'הוספה'}</button>${xi?'<button type="button" class="ghost" id="cancelEd">ביטול</button>':''}
      </form>
-     ${list(extras,false)}
+     ${list(extras.map(i=>({...i,note:(i.note||'')+(i.maaser?' · עם מעשר':'')})),false)}
     </div>
    </div>
    <div class="step">
@@ -353,7 +354,7 @@ function vMonth(){
     <div><h3>מחלקים את הכסף</h3>
      <div class="split">
       <label>שכר דירה והוצאות קבועות<span><input id="rentM" type="number" inputmode="decimal" min="0" value="${c.m.rent??''}" placeholder="${st.rent||'0'}"><b>₪</b></span></label>
-      <div><span class="lbl">מעשר כספים (${st.maaserPct}% מההכנסה)</span><div class="auto num">${ils(c.maaser)}</div><label class="chk"><input type="checkbox" id="maaserOn" ${c.m.maaser?'checked':''}> להפריש מעשר החודש</label></div>
+      <div><span class="lbl">מעשר כספים (${st.maaserPct}% מהמשכורת${c.extraM?' ומהכנסות חד־פעמיות שסימנת':''})</span><div class="auto num">${ils(c.maaser)}</div><label class="chk"><input type="checkbox" id="maaserOn" ${c.m.maaser?'checked':''}> להפריש מעשר החודש</label></div>
       <label>כמה להעביר לקופת המחיה?<span><input id="livIn" type="number" inputmode="decimal" min="0" value="${c.m.livIn??''}" placeholder="כל סכום שתבחרי"><b>₪</b></span>
        ${prevM.livIn?`<button class="ghost" type="button" id="sameLiv" style="margin-top:4px">כמו בחודש שעבר (${ils(prevM.livIn)})</button>`:''}</label>
      </div>
@@ -483,7 +484,7 @@ V.addEventListener('submit',e=>{
     const k=it.date.slice(0,7);editMonth(k,m=>m.items.push(it));setTimeout(()=>$('#'+p+'Amt')&&$('#'+p+'Amt').focus(),0);
     toast(old?'השינוי נשמר':(kind==='living'?'ירד מהקופה: ':kind==='deposit'?'נכנס לקופה: ':kind==='extra'?'נרשמה הכנסה: ':'נרשמה הוצאה: ')+ils(amt)+(k!==cur&&(kind==='variable'||kind==='extra')?' (ב'+label(k)+')':''));};
   if(e.target.id==='addVar')addIt('variable','v');
-  if(e.target.id==='addExtra')addIt('extra','e');
+  if(e.target.id==='addExtra')addIt('extra','e',{maaser:$('#eMaaser').checked});
   if(e.target.id==='addOut')addIt('living','x',{cat:$('#xCat').value});
   if(e.target.id==='addIn')addIt('deposit','d');
   if(e.target.id==='addGoal'){const n=$('#ngName').value.trim(),a=num($('#ngAmt').value);if(!n||!a)return;editSet(s=>s.goals=[...(s.goals||[]),{id:uid(),name:n,target:a,paid:false}]);toast('נוסף יעד: '+n)}
