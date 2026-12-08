@@ -121,13 +121,13 @@ const hrs=s=>{const t=x=>{const[h,m]=(x||'0:0').split(':');return +h*60+ +m};let
 function calc(k){
   const m=month(k),st=S.settings,has=!!S.months[k];
   const hours=m.shifts.reduce((t,s)=>t+hrs(s),0),gross=hours*st.rate,est=gross*(1-st.deduct/100);
-  const isEst=false,inc=+m.income||0;
+  const isEst=false,salary=+m.income||0,extra=m.items.filter(i=>i.kind==='extra').reduce((t,i)=>t+ +i.amt,0),inc=salary+extra;
   const rent=m.rent!=null?+m.rent:st.rent,maaser=m.maaser?inc*st.maaserPct/100:0;
   const sum=f=>m.items.filter(f).reduce((t,i)=>t+ +i.amt,0);
   const living=sum(i=>i.kind==='living'),vari=sum(i=>i.kind==='variable');
   const livIn=+m.livIn||0,open=k>=thisKey;
   const save=inc-rent-maaser-livIn-vari;
-  return{m,has,hours,gross,est,isEst,inc,rent,maaser,living,livIn,vari,save,open,exp:rent+maaser+livIn+vari};
+  return{m,has,salary,extra,hours,gross,est,isEst,inc,rent,maaser,living,livIn,vari,save,open,exp:rent+maaser+livIn+vari};
 }
 function totals(){
   let saved=0,n=0;
@@ -308,13 +308,15 @@ function vMonth(){
   const dflt=cur===thisKey?todayStr:cur+'-01';
   const list=(arr,cat)=>arr.length?`<table class="stack"><thead><tr><th>תאריך</th>${cat?'<th>קטגוריה</th>':''}<th>על מה</th><th class="n">סכום</th><th></th></tr></thead><tbody>${arr.map(i=>`<tr><td class="num">${esc((i.date||'').split('-').reverse().slice(0,2).join('/'))}</td>${cat?'<td>'+esc(i.cat)+'</td>':''}<td>${esc(i.note)}</td><td class="n num">${ils(+i.amt)}</td><td class="acts"><button class="icon" data-edit="${esc(i.id)}" aria-label="עריכה">✎</button><button class="icon" data-del="${esc(i.id)}" aria-label="מחיקה">✕</button></td></tr>`).join('')}</tbody></table>`:'';
   const ev=editing&&findItem(editing),vi=ev&&ev.i.kind==='variable'?ev.i:null,vv=(k,d)=>vi&&vi[k]!=null?esc(vi[k]):d;
+  const xi=ev&&ev.i.kind==='extra'?ev.i:null,xv=(k,d)=>xi&&xi[k]!=null?esc(xi[k]):d;
+  const extras=c.m.items.filter(i=>i.kind==='extra').sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   return `<section class="hero">
   <div class="field">
     <div>נשאר לחיסכון ב${mn}</div>
     <div class="big num ${c.save<0?'bad':''}">${c.save<0?'−':''}${ils(Math.abs(c.save))}</div>
     <div class="small">${c.inc>0?(c.save<0?'יצאת יותר ממה שנכנס החודש — בדקי את ההוצאות המשתנות.':'זה '+pct(c.save/c.inc)+' ממה שנכנס החודש. הסכום הזה הולך ליעדי החיסכון.'):'מתחילים בשלב 1 למטה: רושמים כמה כסף נכנס החודש.'}</div>
     <div class="calc num">
-      <div><span>נכנס</span><span>${ils(c.inc)}</span></div>
+      <div><span>נכנס${c.extra?' (כולל '+ils(c.extra)+' חד־פעמי)':''}</span><span>${ils(c.inc)}</span></div>
       <div><span>− שכר דירה וקבועות</span><span>${ils(c.rent)}</span></div>
       <div><span>− מעשר כספים</span><span>${ils(c.maaser)}</span></div>
       <div><span>− העברה לקופת המחיה</span><span>${ils(c.livIn)}</span></div>
@@ -335,6 +337,15 @@ function vMonth(){
      <p class="mute small">הסכום נטו שנכנס לבנק מהמשכורת (מה שכתוב בתלוש בשורה ״נטו לתשלום״).</p>
      <label class="bigin">הכנסה נטו<span><input id="inc" type="number" inputmode="decimal" min="0" value="${c.m.income??''}" placeholder="למשל 3200"><b>₪</b></span></label>
      <p class="small mute">רק סכום אמיתי שנכנס או שאת יודעת בוודאות. עמוד <a href="#hours">שעות עבודה</a> הוא רק לתכנון ולא נכנס לחישובים.</p>
+     <h3 style="margin-top:24px">הכנסה חד־פעמית</h3>
+     <p class="mute small">כסף שנכנס פעם אחת ולא מהמשכורת, כמו מלגה, מתנה או החזר. הוא מתווסף להכנסה של החודש.</p>
+     <form class="add" id="addExtra">
+      <label>ממה<input id="eNote" placeholder="מלגה" value="${xv('note','')}"></label>
+      <label>סכום (₪)<input id="eAmt" type="number" inputmode="decimal" min="0" step="0.01" required value="${xv('amt','')}"></label>
+      <label>תאריך<input id="eDate" type="date" value="${xv('date',dflt)}"></label>
+      <button>${xi?'שמירת השינוי':'הוספה'}</button>${xi?'<button type="button" class="ghost" id="cancelEd">ביטול</button>':''}
+     </form>
+     ${list(extras,false)}
     </div>
    </div>
    <div class="step">
@@ -470,8 +481,9 @@ V.addEventListener('submit',e=>{
     const old=editing&&findItem(editing);editing=null;
     if(old){it.id=old.i.id;const ok=old.k;S.months[ok]={...month(ok),items:month(ok).items.filter(x=>x.id!==it.id)};persist('m-'+ok)}
     const k=it.date.slice(0,7);editMonth(k,m=>m.items.push(it));setTimeout(()=>$('#'+p+'Amt')&&$('#'+p+'Amt').focus(),0);
-    toast(old?'השינוי נשמר':(kind==='living'?'ירד מהקופה: ':kind==='deposit'?'נכנס לקופה: ':'נרשמה הוצאה: ')+ils(amt)+(k!==cur&&kind==='variable'?' (ב'+label(k)+')':''));};
+    toast(old?'השינוי נשמר':(kind==='living'?'ירד מהקופה: ':kind==='deposit'?'נכנס לקופה: ':kind==='extra'?'נרשמה הכנסה: ':'נרשמה הוצאה: ')+ils(amt)+(k!==cur&&(kind==='variable'||kind==='extra')?' (ב'+label(k)+')':''));};
   if(e.target.id==='addVar')addIt('variable','v');
+  if(e.target.id==='addExtra')addIt('extra','e');
   if(e.target.id==='addOut')addIt('living','x',{cat:$('#xCat').value});
   if(e.target.id==='addIn')addIt('deposit','d');
   if(e.target.id==='addGoal'){const n=$('#ngName').value.trim(),a=num($('#ngAmt').value);if(!n||!a)return;editSet(s=>s.goals=[...(s.goals||[]),{id:uid(),name:n,target:a,paid:false}]);toast('נוסף יעד: '+n)}
@@ -484,7 +496,7 @@ V.addEventListener('click',e=>{
   if(b.id==='gLogin'){login();return}
   if(b.id==='noAcct'){initLegacy();return}
   if(b.dataset.del){const f=findItem(b.dataset.del);if(!f)return;const{k,i:old}=f;if(editing===old.id)editing=null;editMonth(k,m=>m.items=m.items.filter(i=>i.id!==old.id));toast('נמחק',()=>editMonth(k,m=>m.items.push(old)))}
-  else if(b.dataset.edit){editing=b.dataset.edit;render();const fm=document.querySelector('#addOut,#addIn,#addVar');if(fm){fm.scrollIntoView({block:'center'});const a=fm.querySelector('input[type=number]');a&&a.focus()}}
+  else if(b.dataset.edit){editing=b.dataset.edit;render();const ek=findItem(editing),fm=document.querySelector(ek&&ek.i.kind==='extra'?'#addExtra':'#addOut,#addIn,#addVar');if(fm){fm.scrollIntoView({block:'center'});const a=fm.querySelector('input[type=number]');a&&a.focus()}}
   else if(b.id==='cancelEd'){editing=null;render()}
   else if(b.dataset.wform){wform=b.dataset.wform;editing=null;render()}
   else if(b.dataset.wp){wp=b.dataset.wp;render()}
