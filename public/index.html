@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>התקציב שלי</title>
-<meta name="claude:search" content="אתר תקציב אישי בעברית לניהול הכנסה חודשית: שכר דירה, מעשר כספים 10%, קופת מחיה נפרדת עם הוצאות לפי קטגוריות, גרף עוגה ותצוגה שבועית, חודשית ושנתית, שהיתרה בה עוברת מחודש לחודש, והוצאות משתנות. מסך החודש בנוי כשלבים ממוספרים. כולל מונה שעות עבודה שמעריך את השכר החודשי, יעדי חיסכון לשכר לימוד ולטיסה לחו״ל, וטבלה שנתית בסגנון אקסל. עיצוב שחור-לבן עם שדה מנטה.">
+<meta name="claude:search" content="אתר תקציב אישי בעברית לניהול הכנסה חודשית: שכר דירה, מעשר כספים 10%, קופת מחיה נפרדת עם הוצאות לפי קטגוריות, גרף עוגה ותצוגה שבועית, חודשית ושנתית, שהיתרה בה עוברת מחודש לחודש, והוצאות משתנות. מסך החודש בנוי כשלבים ממוספרים. כולל מונה שעות עבודה שמעריך את השכר החודשי, יעדי חיסכון שהמשתמשת מוסיפה בעצמה, וטבלה שנתית בסגנון אקסל. עיצוב שחור-לבן עם שדה מנטה.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -102,7 +102,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 <script>
 {
 const HM=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
-const DEF={cats:['סופר','בילוי לבד','בילוי עם חברות','תחבורה','טלפון ואינטרנט','בריאות','ביגוד','בית וניקיון','אחר'],rent:0,maaserPct:10,rate:40,deduct:0,tuition:3411.43,tuitionPaid:false,tripName:'טיסה ראשונה לחו״ל',trip:5000};
+const DEF={cats:['סופר','בילוי לבד','בילוי עם חברות','תחבורה','טלפון ואינטרנט','בריאות','ביגוד','בית וניקיון','אחר'],rent:0,maaserPct:10,rate:40,deduct:0,goals:[]};
 const S={settings:{...DEF},months:{}};
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -220,6 +220,7 @@ async function initLegacy(){
 }
 function editMonth(k,fn){const m=JSON.parse(JSON.stringify(month(k)));fn(m);S.months[k]=m;persist('m-'+k);render()}
 function editSet(fn){fn(S.settings);persist('settings');render()}
+function editGoal(id,fn){editSet(s=>{s.goals=(s.goals||[]).map(g=>g.id===id?(fn(g={...g}),g):g)})}
 function toast(msg,undo){$('#tmsg').textContent=msg;undoFn=undo;$('#undo').style.display=undo?'':'none';$('#toast').classList.add('show');clearTimeout(tTimer);tTimer=setTimeout(()=>$('#toast').classList.remove('show'),6000)}
 $('#undo').onclick=()=>{if(undoFn)undoFn();undoFn=null;$('#toast').classList.remove('show')};
 
@@ -384,17 +385,25 @@ function vHours(){
   </div></section>`;
 }
 function vGoals(){
-  const st=S.settings,{saved,avg}=totals();
-  const tu=st.tuitionPaid?st.tuition:Math.min(Math.max(saved,0),st.tuition);
-  const forTrip=Math.max(0,saved-st.tuition);
-  const left=Math.max(0,st.trip-forTrip),months=avg>0?Math.ceil(left/avg):null;
-  return `<section class="hero"><div class="field"><div>סה״כ חיסכון <span class="small">(כולל הצפי לחודש הנוכחי)</span></div><div class="big num">${ils(saved)}</div><div>${saved>=st.tuition?'שכר הלימוד מכוסה, ו־'+ils(forTrip)+' כבר הולכים לטיסה ✈':'חסרים עוד '+ils(st.tuition-saved)+' לשכר הלימוד'}</div></div>
-  <div class="env"><h2>קודם שכר לימוד, אחר כך העולם</h2>
-   <div class="goal"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>1. שכר לימוד</b><span class="num">${ils(tu)} / ${ils(st.tuition)}</span></div><div class="meter"><i style="width:${tu/(st.tuition||1)*100}%"></i></div>
-    <label class="chk"><input type="checkbox" id="paid" ${st.tuitionPaid?'checked':''}> שילמתי את שכר הלימוד</label></div>
-   <div class="goal"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>2. ${esc(st.tripName)}</b><span class="num">${ils(forTrip)} / ${ils(st.trip)}</span></div><div class="meter"><i style="width:${Math.min(100,forTrip/(st.trip||1)*100)}%;background:var(--var)"></i></div>
-    <p class="small mute" style="margin:4px 0 0">${left<=0?'הגעת ליעד! זמן להזמין כרטיס.':months?'בקצב החיסכון הממוצע שלך ('+ils(avg)+' בחודש) תגיעי ליעד בעוד כ־'+months+' חודשים.':'אחרי חודש מלא של נתונים יופיע כאן מתי תגיעי ליעד.'}</p></div>
-   <div class="form"><label>יעד שכר לימוד (₪)<input id="gTu" type="number" inputmode="decimal" value="${st.tuition}"></label><label>שם היעד השני<input id="gName" value="${esc(st.tripName)}"></label><label>יעד לטיסה (₪)<input id="gTrip" type="number" inputmode="decimal" value="${st.trip}"></label></div>
+  const goals=S.settings.goals||[],{saved,avg}=totals();
+  let pool=Math.max(saved,0);
+  const rows=goals.map((g,i)=>{const t=+g.target||0;const have=g.paid?t:Math.min(pool,t);pool-=Math.min(pool,t);return{g,i,t,have,left:Math.max(0,t-have)}});
+  const next=rows.find(r=>r.left>0);
+  const head=!goals.length?'עוד אין יעדים. מוסיפים יעד ראשון למטה.':next?'עכשיו חוסכים ל־'+esc(next.g.name)+': חסרים עוד '+ils(next.left):'כל היעדים מכוסים! 🎉';
+  const card=({g,i,t,have,left},n)=>{
+    const before=rows.slice(0,n+1).reduce((a,r)=>a+r.left,0),months=avg>0?Math.ceil(before/avg):null;
+    return `<div class="goal"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><b>${n+1}. ${esc(g.name)}</b><span class="num">${ils(have)} / ${ils(t)}</span></div>
+    <div class="meter"><i style="width:${Math.min(100,have/(t||1)*100)}%"></i></div>
+    <p class="small mute" style="margin:4px 0 8px">${left<=0?'הגעת ליעד!':months?'בקצב החיסכון הממוצע שלך ('+ils(avg)+' בחודש) תגיעי ליעד בעוד כ־'+months+' חודשים.':'אחרי חודש מלא של נתונים יופיע כאן מתי תגיעי ליעד.'}</p>
+    <div class="form"><label>שם היעד<input data-gname="${g.id}" value="${esc(g.name)}"></label><label>סכום היעד (₪)<input data-gamt="${g.id}" type="number" inputmode="decimal" value="${t}"></label></div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px"><label class="chk"><input type="checkbox" data-gpaid="${g.id}" ${g.paid?'checked':''}> כבר שילמתי / השתמשתי בכסף</label>
+    ${n>0?`<button class="ghost" data-gup="${g.id}" aria-label="להקדים את היעד">↑ להקדים</button>`:''}<button class="ghost" data-gdel="${g.id}">מחיקה</button></div></div>`};
+  return `<section class="hero"><div class="field"><div>סה״כ חיסכון <span class="small">(כולל הצפי לחודש הנוכחי)</span></div><div class="big num">${ils(saved)}</div><div>${head}</div></div>
+  <div class="env"><h2>היעדים שלי</h2>
+   ${goals.length?'<p class="small mute">החיסכון ממלא את היעדים לפי הסדר: קודם הראשון, אחר כך השני וכן הלאה.</p>':''}
+   ${rows.map(card).join('')}
+   <form id="addGoal" class="goal"><b>יעד חדש</b><div class="form" style="margin-top:10px"><label>שם היעד<input id="ngName" placeholder="למשל: שכר לימוד" required></label><label>סכום היעד (₪)<input id="ngAmt" type="number" inputmode="decimal" min="1" required></label></div>
+   <p style="margin:12px 0 0"><button>הוספת יעד</button></p></form>
   </div></section>`;
 }
 function vYear(){
@@ -446,10 +455,9 @@ V.addEventListener('change',e=>{
   else if(id==='rentM')editMonth(cur,m=>m.rent=num(t.value));
   else if(id==='maaserOn')editMonth(cur,m=>m.maaser=t.checked);
   else if(id==='rate'||id==='deduct')editSet(s=>s[id]=num(t.value)||0);
-  else if(id==='paid')editSet(s=>s.tuitionPaid=t.checked);
-  else if(id==='gTu')editSet(s=>s.tuition=num(t.value)||0);
-  else if(id==='gTrip')editSet(s=>s.trip=num(t.value)||0);
-  else if(id==='gName')editSet(s=>s.tripName=t.value.trim()||DEF.tripName);
+  else if(t.dataset.gname)editGoal(t.dataset.gname,g=>g.name=t.value.trim()||g.name);
+  else if(t.dataset.gamt)editGoal(t.dataset.gamt,g=>g.target=num(t.value)||0);
+  else if(t.dataset.gpaid)editGoal(t.dataset.gpaid,g=>g.paid=t.checked);
   else if(t.dataset.cati!=null){const i=+t.dataset.cati,old=S.settings.cats[i],nw=t.value.trim();if(!nw||nw===old)return;catOpen=true;
     for(const[k,m]of Object.entries(S.months))if((m.items||[]).some(x=>x.cat===old))editMonth(k,mm=>mm.items.forEach(x=>{if(x.cat===old)x.cat=nw}));
     editSet(s=>s.cats=s.cats.map((c,j)=>j===i?nw:c));}
@@ -466,6 +474,7 @@ V.addEventListener('submit',e=>{
   if(e.target.id==='addVar')addIt('variable','v');
   if(e.target.id==='addOut')addIt('living','x',{cat:$('#xCat').value});
   if(e.target.id==='addIn')addIt('deposit','d');
+  if(e.target.id==='addGoal'){const n=$('#ngName').value.trim(),a=num($('#ngAmt').value);if(!n||!a)return;editSet(s=>s.goals=[...(s.goals||[]),{id:uid(),name:n,target:a,paid:false}]);toast('נוסף יעד: '+n)}
   if(e.target.id==='addCat'){const n=$('#newCat').value.trim();catOpen=true;if(n&&!S.settings.cats.includes(n))editSet(s=>s.cats=[...s.cats,n])}
   if(e.target.id==='addShift'){const s={id:uid(),date:$('#sDate').value||todayStr,start:$('#sStart').value,end:$('#sEnd').value,brk:+$('#sBrk').value||0};
     editMonth(s.date.slice(0,7),m=>m.shifts.push(s));}
@@ -480,6 +489,8 @@ V.addEventListener('click',e=>{
   else if(b.dataset.wform){wform=b.dataset.wform;editing=null;render()}
   else if(b.dataset.wp){wp=b.dataset.wp;render()}
   else if(b.dataset.wnav){const d=+b.dataset.wnav;wa=wp==='week'?new Date(wa.getFullYear(),wa.getMonth(),wa.getDate()+7*d):wp==='month'?new Date(wa.getFullYear(),wa.getMonth()+d,1):new Date(wa.getFullYear()+d,0,1);render()}
+  else if(b.dataset.gdel){const gs=S.settings.goals||[],i=gs.findIndex(g=>g.id===b.dataset.gdel);if(i<0)return;const old=gs[i];editSet(s=>s.goals=s.goals.filter(g=>g.id!==old.id));toast('היעד נמחק',()=>editSet(s=>{s.goals=[...s.goals];s.goals.splice(Math.min(i,s.goals.length),0,old)}))}
+  else if(b.dataset.gup){editSet(s=>{const g=[...s.goals],i=g.findIndex(x=>x.id===b.dataset.gup);if(i>0)[g[i-1],g[i]]=[g[i],g[i-1]];s.goals=g})}
   else if(b.dataset.catdel){const i=+b.dataset.catdel;catOpen=true;if(S.settings.cats.length>1)editSet(s=>s.cats=s.cats.filter((c,j)=>j!==i))}
   else if(b.dataset.delshift){const k=cur,old=month(k).shifts.find(i=>i.id===b.dataset.delshift);editMonth(k,m=>m.shifts=m.shifts.filter(i=>i.id!==old.id));toast('המשמרת נמחקה',()=>editMonth(k,m=>m.shifts.push(old)))}
   else if(b.id==='sameLiv')editMonth(cur,m=>m.livIn=month(shift(cur,-1)).livIn);
