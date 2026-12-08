@@ -98,6 +98,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
   <span class="status" id="status">טוען…</span><button class="ghost" id="acct" style="display:none;min-height:36px;padding:4px 12px;font-size:13px">התנתקות</button>
 </div></header>
 <main id="view"><div class="band"><div class="wrap mute">טוען את הנתונים שלך…</div></div></main>
+<footer class="band" style="border-top:1px solid var(--line);padding-top:16px;padding-bottom:16px"><div class="wrap small mute">⚠️ זה אתר לדוגמה. לא להכניס נתונים כספיים אמיתיים או מידע אישי: הנתונים נשמרים אצל בעלת האתר ב־Firebase, והיא יכולה לראות אותם.</div></footer>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="undo">ביטול</button></div>
 <script>
 {
@@ -165,6 +166,7 @@ function showLogin(err){
   $('#view').innerHTML=`<section class="band"><div class="wrap" style="max-width:560px"><h2>התחברות</h2>
   <p>מתחברים עם חשבון Google כדי שהתקציב יישמר בענן, ויופיע אותו דבר בטלפון ובמחשב.</p>
   ${err?`<p role="alert" style="color:var(--bad);font-weight:600">${esc(err)}</p>`:''}
+  <p role="note" style="border:2px solid var(--ink);border-radius:12px;padding:12px 14px;margin-top:16px"><b>⚠️ שימי לב:</b> זה אתר לדוגמה. לא להכניס נתונים כספיים אמיתיים או מידע אישי. הנתונים נשמרים אצל בעלת האתר ב־Firebase, והיא יכולה לראות אותם. מומלץ להשתמש במספרים מומצאים.</p>
   <p style="display:flex;flex-wrap:wrap;gap:12px;margin-top:20px"><button id="gLogin">התחברות עם Google</button><button class="ghost" id="noAcct">להמשיך בלי חשבון</button></p>
   <p class="small mute">״בלי חשבון״ שומר רק בדפדפן הזה, כמו קודם.</p></div></section>`;
 }
