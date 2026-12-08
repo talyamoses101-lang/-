@@ -8,5 +8,7 @@
 - **יעדי חיסכון**: קודם שכר לימוד, אחר כך טיסה לחו״ל.
 - **סיכום שנתי**: טבלה לכל חודש.
 
-הכול בקובץ אחד: `index.html` (HTML, CSS ו־JavaScript, בלי ספריות חיצוניות).
-הנתונים עצמם נשמרים בחשבון Claude ולא במאגר הזה.
+הכול בקובץ אחד: `public/index.html` (HTML, CSS ו־JavaScript; ספריית Firebase נטענת מהרשת).
+הנתונים עצמם נשמרים ב־Firebase (Firestore), בחשבון ה־Google של המשתמשת, ולא במאגר הזה.
+
+האתר מתפרסם אוטומטית ל־https://budget-ad361.web.app בכל שינוי בענף `main` (ראו `.github/workflows/firebase-hosting-merge.yml`).

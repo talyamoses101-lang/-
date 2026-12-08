@@ -95,7 +95,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
   <h1>התקציב שלי</h1>
   <div class="mnav"><button class="icon" id="prev" aria-label="חודש קודם">›</button><span id="mlabel"></span><button class="icon" id="next" aria-label="חודש הבא">‹</button></div>
   <nav id="tabs"><a href="#month">החודש</a><a href="#wallet">קופת המחיה</a><a href="#hours">שעות עבודה</a><a href="#goals">יעדי חיסכון</a><a href="#year">סיכום שנתי</a><a href="#settings">הגדרות</a></nav>
-  <span class="status" id="status">טוען…</span>
+  <span class="status" id="status">טוען…</span><button class="ghost" id="acct" style="display:none;min-height:36px;padding:4px 12px;font-size:13px">התנתקות</button>
 </div></header>
 <main id="view"><div class="band"><div class="wrap mute">טוען את הנתונים שלך…</div></div></main>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="undo">ביטול</button></div>
@@ -153,7 +153,56 @@ async function write(key,val){
 }
 function setStatus(t){$('#status').textContent=t}
 function loadLocal(){try{const v=JSON.parse(localStorage.getItem(LS));if(v){Object.assign(S.settings,v.settings||{});S.months=v.months||{}}}catch(e){}}
+/* ---------- Firebase (Google sign-in + Firestore) ---------- */
+const FB_V='13.4.0';
+const FB_CFG={apiKey:"AIzaSyAGrRKfcBAvjn31FEwmRNH9lEuqWQdYkdY",authDomain:"budget-ad361.firebaseapp.com",projectId:"budget-ad361",storageBucket:"budget-ad361.firebasestorage.app",messagingSenderId:"342415085863",appId:"1:342415085863:web:4325cd252b6763ee241902"};
+let fb=null,fbUser=null,mode='';
+function applyDoc(v){v=JSON.parse(JSON.stringify(v||{}));const k=v._k;delete v._k;
+  if(k==='settings')Object.assign(S.settings,v);else if(k&&k.startsWith('m-'))S.months[k.slice(2)]={items:[],shifts:[],maaser:true,income:null,rent:null,...v};}
+const FB_ERR={'auth/unauthorized-domain':'הכתובת של האתר עוד לא מאושרת ב־Firebase. צריך להוסיף אותה ב־Authentication ← Settings ← Authorized domains.','auth/operation-not-allowed':'ההתחברות עם Google עוד לא הופעלה ב־Firebase (Authentication ← Sign-in method).','auth/network-request-failed':'אין חיבור לאינטרנט. נסי שוב.','permission-denied':'Firebase חסם את הגישה לנתונים. בדקי שהדבקת את חוקי האבטחה (Rules) ב־Firestore.'};
+function showLogin(err){
+  ready=false;mode='';$('#acct').style.display='none';setStatus('לא מחוברת');
+  $('#view').innerHTML=`<section class="band"><div class="wrap" style="max-width:560px"><h2>התחברות</h2>
+  <p>מתחברים עם חשבון Google כדי שהתקציב יישמר בענן, ויופיע אותו דבר בטלפון ובמחשב.</p>
+  ${err?`<p role="alert" style="color:var(--bad);font-weight:600">${esc(err)}</p>`:''}
+  <p style="display:flex;flex-wrap:wrap;gap:12px;margin-top:20px"><button id="gLogin">התחברות עם Google</button><button class="ghost" id="noAcct">להמשיך בלי חשבון</button></p>
+  <p class="small mute">״בלי חשבון״ שומר רק בדפדפן הזה, כמו קודם.</p></div></section>`;
+}
+async function login(){
+  const{U,auth}=fb;const p=new U.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+  try{await U.signInWithPopup(auth,p)}catch(e){
+    if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')return U.signInWithRedirect(auth,p);
+    if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')showLogin(FB_ERR[e.code]||'ההתחברות נכשלה ('+e.code+')');
+  }
+}
+async function startCloud(u){
+  const{F,db}=fb;fbUser=u;setStatus('טוען מהחשבון…');
+  try{
+    const col=F.collection(db,'users',u.uid,'budget');
+    const snap=await F.getDocs(col);
+    S.settings={...DEF};S.months={};
+    let migrate=false;
+    if(snap.empty&&!snap.metadata.fromCache){loadLocal();migrate=true}else snap.forEach(d=>applyDoc(d.data()));
+    store={save:(key,val)=>F.setDoc(F.doc(col,key),val)};
+    mode='fb';ready=true;$('#acct').style.display='';setStatus('נשמר בחשבון Google');render();
+    if(migrate){persist('settings');for(const k of Object.keys(S.months))persist('m-'+k)}
+  }catch(e){showLogin(FB_ERR[e.code]||'לא הצלחתי לטעון את הנתונים ('+(e.code||e.message)+')')}
+}
+async function initFirebase(){
+  const base='https://www.gstatic.com/firebasejs/'+FB_V+'/firebase-';
+  const[A,U,F]=await Promise.race([Promise.all(['app','auth','firestore'].map(n=>import(base+n+'.js'))),new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),12000))]);
+  const app=A.initializeApp(FB_CFG),auth=U.getAuth(app);
+  let db;try{db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){db=F.getFirestore(app)}
+  fb={U,F,auth,db};
+  U.getRedirectResult(auth).catch(e=>showLogin(FB_ERR[e.code]||'ההתחברות נכשלה ('+e.code+')'));
+  U.onAuthStateChanged(auth,u=>{if(mode==='local')return;u?startCloud(u):showLogin()});
+}
+$('#acct').onclick=async()=>{if(fb)await fb.U.signOut(fb.auth);location.reload()};
 async function init(){
+  try{await initFirebase()}catch(e){initLegacy()}
+}
+async function initLegacy(){
+  mode='local';$('#view').innerHTML='<div class="band"><div class="wrap mute">טוען את הנתונים שלך…</div></div>';
   let done=false;
   const fallback=msg=>{if(done)return;done=true;loadLocal();ready=true;setStatus(msg);render()};
   const timer=setTimeout(()=>fallback('נשמר בדפדפן הזה בלבד'),10000);
@@ -164,8 +213,7 @@ async function init(){
     const id=await user.id();const col=db.collection('data/users/'+id);
     const snap=await col.get();
     if(done)return;
-    for(const d of snap.docs){const v=JSON.parse(JSON.stringify(d.data()||{}));const k=v._k;delete v._k;
-      if(k==='settings')Object.assign(S.settings,v);else if(k&&k.startsWith('m-'))S.months[k.slice(2)]={items:[],shifts:[],maaser:true,income:null,rent:null,...v};}
+    for(const d of snap.docs)applyDoc(d.data());
     store={save:(key,val)=>col.doc(key).set(val)};
     clearTimeout(timer);done=true;ready=true;setStatus('נשמר בחשבון שלך');render();
   }catch(e){clearTimeout(timer);fallback('נשמר בדפדפן הזה בלבד')}
@@ -371,7 +419,7 @@ function vSettings(){
    <label>מעשר כספים (% מההכנסה)<input data-set="maaserPct" type="number" inputmode="decimal" value="${st.maaserPct}"></label>
    <label>שכר לשעה (₪)<input data-set="rate" type="number" inputmode="decimal" value="${st.rate}"></label>
    <label>ניכויים משוערים מהברוטו (%)<input data-set="deduct" type="number" inputmode="decimal" value="${st.deduct}"></label>
-  </div><p class="small mute" style="margin-top:20px">${store?'הנתונים נשמרים בחשבון ה־Claude שלך ורק את רואה אותם.':'הנתונים נשמרים בדפדפן הזה בלבד.'}</p></div></section>`;
+  </div><p class="small mute" style="margin-top:20px">${mode==='fb'?'הנתונים נשמרים בחשבון ה־Google שלך ('+esc(fbUser&&fbUser.email||'')+') ורק את רואה אותם, מכל מכשיר שתתחברי ממנו.':store?'הנתונים נשמרים בחשבון ה־Claude שלך ורק את רואה אותם.':'הנתונים נשמרים בדפדפן הזה בלבד.'}</p></div></section>`;
 }
 
 const VIEWS={month:vMonth,wallet:vWallet,hours:vHours,goals:vGoals,year:vYear,settings:vSettings};
@@ -424,6 +472,8 @@ V.addEventListener('submit',e=>{
 });
 V.addEventListener('click',e=>{
   const b=e.target.closest('button,a');if(!b)return;
+  if(b.id==='gLogin'){login();return}
+  if(b.id==='noAcct'){initLegacy();return}
   if(b.dataset.del){const f=findItem(b.dataset.del);if(!f)return;const{k,i:old}=f;if(editing===old.id)editing=null;editMonth(k,m=>m.items=m.items.filter(i=>i.id!==old.id));toast('נמחק',()=>editMonth(k,m=>m.items.push(old)))}
   else if(b.dataset.edit){editing=b.dataset.edit;render();const fm=document.querySelector('#addOut,#addIn,#addVar');if(fm){fm.scrollIntoView({block:'center'});const a=fm.querySelector('input[type=number]');a&&a.focus()}}
   else if(b.id==='cancelEd'){editing=null;render()}
