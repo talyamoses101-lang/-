@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>התקציב שלי</title>
 <meta name="claude:search" content="אתר תקציב אישי בעברית לניהול הכנסה חודשית: שכר דירה, מעשר כספים 10%, קופת מחיה נפרדת עם הוצאות לפי קטגוריות, גרף עוגה ותצוגה שבועית, חודשית ושנתית, שהיתרה בה עוברת מחודש לחודש, והוצאות משתנות. מסך החודש בנוי כשלבים ממוספרים. כולל מונה שעות עבודה שמעריך את השכר החודשי, יעדי חיסכון שהמשתמשת מוסיפה בעצמה, עמוד מעקב תרומות (לאן נתרם, כמה, ומה נשאר לתרום מהמעשר), וטבלה שנתית בסגנון אקסל. עיצוב שחור-לבן עם שדה מנטה.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23b8f5d0'/%3E%3Ccircle cx='32' cy='34' r='21' fill='%23fff' stroke='%2325a96a' stroke-width='5'/%3E%3Cpath d='M32 46V30' stroke='%2325a96a' stroke-width='4.5' stroke-linecap='round'/%3E%3Cpath d='M32 32c-9 0-13-5-13-12 8 0 13 4 13 12zM32 36c0-8 5-12 13-12 0 7-4 12-13 12z' fill='%2325a96a'/%3E%3C/svg%3E%0A">
+<meta name="theme-color" content="#b8f5d0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -20,7 +22,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,"Segoe 
 .band{padding:clamp(20px,3.5vw,48px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
 header{border-bottom:1px solid var(--line);padding-block:14px}
 header .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
-h1{font-size:22px;margin:0;font-weight:700}h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 6px;text-wrap:balance}h3{font-size:18px;margin:0 0 10px}
+h1{font-size:22px;margin:0;font-weight:700}.logo{display:flex;align-items:center;gap:10px}.logo svg{flex:none}h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 6px;text-wrap:balance}h3{font-size:18px;margin:0 0 10px}
 nav{display:flex;flex-wrap:wrap;gap:4px}
 nav a{padding:10px 14px;border-radius:999px;color:var(--ink);text-decoration:none;min-height:44px;display:flex;align-items:center}
 nav a.on{background:var(--ink);color:var(--bg)}
@@ -92,7 +94,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.cat{grid-template-columns:6.5em minmax(0,1fr) auto}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
 <header class="band"><div class="wrap">
-  <h1>התקציב שלי</h1>
+  <h1 class="logo"><svg aria-hidden="true" width="36" height="36" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#b8f5d0"/><circle cx="32" cy="34" r="21" fill="#fff" stroke="#25a96a" stroke-width="5"/><path d="M32 46V30" stroke="#25a96a" stroke-width="4.5" stroke-linecap="round"/><path d="M32 32c-9 0-13-5-13-12 8 0 13 4 13 12zM32 36c0-8 5-12 13-12 0 7-4 12-13 12z" fill="#25a96a"/></svg>
+<span>התקציב שלי</span></h1>
   <div class="mnav"><button class="icon" id="prev" aria-label="חודש קודם">›</button><span id="mlabel"></span><button class="icon" id="next" aria-label="חודש הבא">‹</button></div>
   <nav id="tabs"><a href="#month">החודש</a><a href="#wallet">קופת המחיה</a><a href="#hours">שעות עבודה</a><a href="#goals">יעדי חיסכון</a><a href="#donate">תרומות</a><a href="#year">סיכום שנתי</a><a href="#settings">הגדרות</a></nav>
   <span class="status" id="status">טוען…</span><button class="ghost" id="acct" style="display:none;min-height:36px;padding:4px 12px;font-size:13px">התנתקות</button>
@@ -330,6 +333,8 @@ function vMonth(){
     <h2>לאן הולך כל שקל</h2>
     <div class="stackbar" role="img" aria-label="חלוקת ההכנסה">${segs.map(s=>`<i style="width:${s[1]/base*100}%;background:${s[2]}" title="${s[0]}"></i>`).join('')}</div>
     <div class="rows">${segs.map(s=>`<div class="row"><span class="sw" style="background:${s[2]};${s[2]==='var(--mint)'?'outline:1px solid var(--line)':''}"></span><span>${s[0]}</span><span class="num">${ils(s[1])}</span><span class="pc num">${c.inc?Math.round(s[1]/c.inc*100)+'%':''}</span></div>`).join('')}</div>
+    <div class="row" style="border-bottom:0;font-weight:700;font-size:18px"><span></span><span>סה״כ הוצאות החודש</span><span class="num">${ils(c.exp)}</span><span class="pc num">${c.inc?Math.round(c.exp/c.inc*100)+'%':''}</span></div>
+    <p class="small mute" style="margin:2px 0 0">כל מה שיצא מההכנסה: קבועות, מעשר, ההעברה לקופת המחיה והוצאות משתנות.</p>
   </div></section>
 
   <section class="band"><div class="wrap steps">
@@ -427,6 +432,7 @@ function vYear(){
   const anyImported=rows.some(r=>r.c.m.imported);
   return `<section class="band"><div class="wrap">
   <h2>סיכום ${y}: נחסכו ${ils(T.save)} (${pct(T.save/(T.inc||1))} מההכנסה)</h2>
+  <div class="kpis"><div class="kpi">סה״כ הכנסות<b class="num">${ils(T.inc)}</b></div><div class="kpi">סה״כ הוצאות<b class="num">${ils(T.exp)}</b><span class="small mute">ממוצע ${ils(T.exp/(rows.filter(r=>r.has).length||1))} לחודש</span></div><div class="kpi" style="background:var(--mint);color:var(--mintInk);border-color:transparent">נחסך<b class="num">${ils(T.save)}</b></div></div>
   <p class="mute" style="margin:0 0 14px">מעבר בין שנים — בחיצים למעלה. לחיצה על שם חודש פותחת אותו.</p>
   <div class="scroll"><table><thead><tr><th>חודש</th><th class="n">הכנסה נטו</th><th class="n">קבועות</th><th class="n">מעשר</th><th class="n">לקופת מחיה</th><th class="n">משתנות</th><th class="n">סה״כ הוצאות</th><th class="n">חיסכון</th><th class="n">% חיסכון</th><th>סטטוס</th></tr></thead>
   <tbody>${rows.map(({n,k,c,has})=>`<tr><td><a href="#month" data-go="${k}" style="color:inherit">${n}</a></td>${has?`<td class="n num">${ils(c.inc)}</td><td class="n num">${ils(c.rent)}</td><td class="n num">${ils(c.maaser)}</td><td class="n num">${ils(c.livIn)}</td><td class="n num">${ils(c.vari)}</td><td class="n num">${ils(c.exp)}</td><td class="n num"><b>${ils(c.save)}</b></td><td class="n num">${pct(c.save/(c.inc||1))}</td><td>${st(c.save)}</td>`:'<td colspan="8" class="mute small">אין נתונים</td><td>'+st(null)+'</td>'}</tr>`).join('')}</tbody>
