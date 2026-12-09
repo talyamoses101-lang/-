@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>התקציב שלי</title>
-<meta name="claude:search" content="אתר תקציב אישי בעברית לניהול הכנסה חודשית: שכר דירה, מעשר כספים 10%, קופת מחיה נפרדת עם הוצאות לפי קטגוריות, גרף עוגה ותצוגה שבועית, חודשית ושנתית, שהיתרה בה עוברת מחודש לחודש, והוצאות משתנות. מסך החודש בנוי כשלבים ממוספרים. כולל מונה שעות עבודה שמעריך את השכר החודשי, יעדי חיסכון שהמשתמשת מוסיפה בעצמה, וטבלה שנתית בסגנון אקסל. עיצוב שחור-לבן עם שדה מנטה.">
+<meta name="claude:search" content="אתר תקציב אישי בעברית לניהול הכנסה חודשית: שכר דירה, מעשר כספים 10%, קופת מחיה נפרדת עם הוצאות לפי קטגוריות, גרף עוגה ותצוגה שבועית, חודשית ושנתית, שהיתרה בה עוברת מחודש לחודש, והוצאות משתנות. מסך החודש בנוי כשלבים ממוספרים. כולל מונה שעות עבודה שמעריך את השכר החודשי, יעדי חיסכון שהמשתמשת מוסיפה בעצמה, עמוד מעקב תרומות (לאן נתרם, כמה, ומה נשאר לתרום מהמעשר), וטבלה שנתית בסגנון אקסל. עיצוב שחור-לבן עם שדה מנטה.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -94,7 +94,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 <header class="band"><div class="wrap">
   <h1>התקציב שלי</h1>
   <div class="mnav"><button class="icon" id="prev" aria-label="חודש קודם">›</button><span id="mlabel"></span><button class="icon" id="next" aria-label="חודש הבא">‹</button></div>
-  <nav id="tabs"><a href="#month">החודש</a><a href="#wallet">קופת המחיה</a><a href="#hours">שעות עבודה</a><a href="#goals">יעדי חיסכון</a><a href="#year">סיכום שנתי</a><a href="#settings">הגדרות</a></nav>
+  <nav id="tabs"><a href="#month">החודש</a><a href="#wallet">קופת המחיה</a><a href="#hours">שעות עבודה</a><a href="#goals">יעדי חיסכון</a><a href="#donate">תרומות</a><a href="#year">סיכום שנתי</a><a href="#settings">הגדרות</a></nav>
   <span class="status" id="status">טוען…</span><button class="ghost" id="acct" style="display:none;min-height:36px;padding:4px 12px;font-size:13px">התנתקות</button>
 </div></header>
 <main id="view"><div class="band"><div class="wrap mute">טוען את הנתונים שלך…</div></div></main>
@@ -356,7 +356,7 @@ function vMonth(){
     <div><h3>מחלקים את הכסף</h3>
      <div class="split">
       <label>שכר דירה והוצאות קבועות<span><input id="rentM" type="number" inputmode="decimal" min="0" value="${c.m.rent??''}" placeholder="${st.rent||'0'}"><b>₪</b></span></label>
-      <div><span class="lbl">מעשר כספים (${st.maaserPct}% מהמשכורת${c.extraM?' ומהכנסות חד־פעמיות שסימנת':''})</span><div class="auto num">${ils(c.maaser)}</div><label class="chk"><input type="checkbox" id="maaserOn" ${c.m.maaser?'checked':''}> להפריש מעשר החודש</label></div>
+      <div><span class="lbl">מעשר כספים (${st.maaserPct}% מהמשכורת${c.extraM?' ומהכנסות חד־פעמיות שסימנת':''})</span><div class="auto num">${ils(c.maaser)}</div><label class="chk"><input type="checkbox" id="maaserOn" ${c.m.maaser?'checked':''}> להפריש מעשר החודש</label><a href="#donate" class="small">למעקב התרומות ←</a></div>
       <label>כמה להעביר לקופת המחיה?<span><input id="livIn" type="number" inputmode="decimal" min="0" value="${c.m.livIn??''}" placeholder="כל סכום שתבחרי"><b>₪</b></span>
        ${prevM.livIn?`<button class="ghost" type="button" id="sameLiv" style="margin-top:4px">כמו בחודש שעבר (${ils(prevM.livIn)})</button>`:''}</label>
      </div>
@@ -445,11 +445,54 @@ function vSettings(){
   </div><p class="small mute" style="margin-top:20px">${mode==='fb'?'הנתונים נשמרים בחשבון ה־Google שלך ('+esc(fbUser&&fbUser.email||'')+') ורק את רואה אותם, מכל מכשיר שתתחברי ממנו.':store?'הנתונים נשמרים בחשבון ה־Claude שלך ורק את רואה אותם.':'הנתונים נשמרים בדפדפן הזה בלבד.'}</p></div></section>`;
 }
 
-const VIEWS={month:vMonth,wallet:vWallet,hours:vHours,goals:vGoals,year:vYear,settings:vSettings};
+function vDonate(){
+  const st=S.settings,all=[];let owed=0,owedY=0;const y=String(now.getFullYear());
+  for(const[k,m]of Object.entries(S.months)){const c=calc(k);owed+=c.maaser;if(k.startsWith(y))owedY+=c.maaser;for(const i of m.items||[])if(i.kind==='donation')all.push(i)}
+  all.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const open=+st.donOpen||0,need=owed+open,given=sumA(all),left=need-given,givenY=sumA(all.filter(i=>(i.date||'').startsWith(y)));
+  const by={};all.forEach(i=>{const n=(i.note||'').trim()||'בלי שם';by[n]=(by[n]||0)+ +i.amt});
+  const byTo=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+  const ed=editing&&findItem(editing),di=ed&&ed.i.kind==='donation'?ed.i:null,v=(k,d)=>di&&di[k]!=null?esc(di[k]):d;
+  return `<section class="hero">
+  <div class="field">
+    <div>${left<0?'תרמת יותר ממה שהפרשת':'נשאר לי לתרום'}</div>
+    <div class="big num">${ils(Math.abs(left))}</div>
+    <div class="meter" style="height:18px;background:color-mix(in srgb,currentColor 12%,transparent)" role="img" aria-label="כמה כבר נתרם"><i style="width:${Math.min(100,given/(need||1)*100)}%;background:currentColor"></i></div>
+    <div class="small">${need>0?(left<=0?'כל המעשר שהפרשת כבר נתרם. 🎉':'תרמת '+Math.round(Math.min(1,given/need)*100)+'% ממה שהפרשת.'):'המעשר מחושב לבד מההכנסות שרשמת במסך ״החודש״.'}</div>
+    <div class="calc num">
+      <div><span>מעשר שהופרש (${st.maaserPct}%, מכל החודשים)</span><span>${ils(owed)}</span></div>
+      ${open?`<div><span>+ יתרה מלפני האתר</span><span>${ils(open)}</span></div>`:''}
+      <div><span>− כבר נתרם</span><span>${ils(given)}</span></div>
+      <div class="tot"><span>= ${left<0?'תרמת מעבר':'נשאר לתרום'}</span><span>${ils(Math.abs(left))}</span></div>
+    </div>
+  </div>
+  <div class="env">
+    <h2>${di?'עריכת תרומה':'לאן תרמת?'}</h2>
+    <form class="add" id="addDon">
+      <label>למי / לאיזה מקום<input id="nNote" list="dons" required placeholder="למשל: לתת" value="${v('note','')}"></label>
+      <label>סכום (₪)<input id="nAmt" type="number" inputmode="decimal" min="0" step="0.01" required value="${v('amt','')}"></label>
+      <label>תאריך<input id="nDate" type="date" value="${v('date',todayStr)}"></label>
+      <button>${di?'שמירת השינוי':'רישום תרומה'}</button>${di?'<button type="button" class="ghost" id="cancelEd">ביטול</button>':''}
+    </form><datalist id="dons">${byTo.map(([n])=>`<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="kpis"><div class="kpi">נתרם ב־${y}<b class="num">${ils(givenY)}</b></div><div class="kpi">מעשר שהופרש ב־${y}<b class="num">${ils(owedY)}</b></div><div class="kpi">מספר תרומות<b class="num">${all.length}</b></div></div>
+    <label style="max-width:320px">יתרת מעשר מלפני האתר (₪, לא חובה)<input data-set="donOpen" type="number" inputmode="decimal" min="0" value="${open||''}" placeholder="0"></label>
+    <p class="small mute">סכום שעוד היית חייבת לתרום לפני שהתחלת לרשום כאן. הוא מתווסף למה שנשאר לתרום.</p>
+  </div></section>
+  <section class="band"><div class="wrap grid2">
+    <div><h3>לפי מקום</h3>
+     ${byTo.length?`<div class="rows">${byTo.map(([n,x])=>`<div class="cat" style="grid-template-columns:minmax(6em,10em) minmax(0,1fr) auto"><span>${esc(n)}</span><div class="meter"><i style="width:${x/byTo[0][1]*100}%"></i></div><span class="num">${ils(x)}</span></div>`).join('')}</div>`:'<div class="empty">עוד אין תרומות. רושמים תרומה ראשונה למעלה.</div>'}
+    </div>
+    <div><h3>כל התרומות</h3>
+     ${all.length?`<table class="stack"><thead><tr><th>תאריך</th><th>למי</th><th class="n">סכום</th><th></th></tr></thead><tbody>${all.map(i=>`<tr><td class="num">${dd(i.date)}</td><td>${esc(i.note)}</td><td class="n num">${ils(+i.amt)}</td><td class="acts"><button class="icon" data-edit="${esc(i.id)}" aria-label="עריכה">✎</button><button class="icon" data-del="${esc(i.id)}" aria-label="מחיקה">✕</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">התרומות שתרשמי יופיעו כאן.</div>'}
+    </div>
+  </div></section>`;
+}
+
+const VIEWS={month:vMonth,wallet:vWallet,hours:vHours,goals:vGoals,donate:vDonate,year:vYear,settings:vSettings};
 function route(){const h=location.hash.slice(1);return VIEWS[h]?h:'month'}
 function render(){
   const r=route();
-  $('header .mnav').style.visibility=r==='wallet'?'hidden':'';
+  $('header .mnav').style.visibility=r==='wallet'||r==='donate'?'hidden':'';
   $('#mlabel').textContent=r==='year'?cur.slice(0,4):label(cur);
   document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+r));
   if(!ready)return;
@@ -460,7 +503,7 @@ function render(){
 const num=v=>v===''||v==null?null:Math.max(0,+v);
 $('#prev').onclick=()=>{cur=shift(cur,route()==='year'?-12:-1);render()};
 $('#next').onclick=()=>{cur=shift(cur,route()==='year'?12:1);render()};
-addEventListener('hashchange',render);
+addEventListener('hashchange',()=>{editing=null;render()});
 const V=$('#view');
 V.addEventListener('change',e=>{
   const t=e.target,id=t.id;
@@ -484,11 +527,12 @@ V.addEventListener('submit',e=>{
     const old=editing&&findItem(editing);editing=null;
     if(old){it.id=old.i.id;const ok=old.k;S.months[ok]={...month(ok),items:month(ok).items.filter(x=>x.id!==it.id)};persist('m-'+ok)}
     const k=it.date.slice(0,7);editMonth(k,m=>m.items.push(it));setTimeout(()=>$('#'+p+'Amt')&&$('#'+p+'Amt').focus(),0);
-    toast(old?'השינוי נשמר':(kind==='living'?'ירד מהקופה: ':kind==='deposit'?'נכנס לקופה: ':kind==='extra'?'נרשמה הכנסה: ':'נרשמה הוצאה: ')+ils(amt)+(k!==cur&&(kind==='variable'||kind==='extra')?' (ב'+label(k)+')':''));};
+    toast(old?'השינוי נשמר':(kind==='living'?'ירד מהקופה: ':kind==='deposit'?'נכנס לקופה: ':kind==='extra'?'נרשמה הכנסה: ':kind==='donation'?'נרשמה תרומה: ':'נרשמה הוצאה: ')+ils(amt)+(k!==cur&&(kind==='variable'||kind==='extra')?' (ב'+label(k)+')':''));};
   if(e.target.id==='addVar')addIt('variable','v');
   if(e.target.id==='addExtra')addIt('extra','e',{maaser:$('#eMaaser').checked});
   if(e.target.id==='addOut')addIt('living','x',{cat:$('#xCat').value});
   if(e.target.id==='addIn')addIt('deposit','d');
+  if(e.target.id==='addDon')addIt('donation','n');
   if(e.target.id==='addGoal'){const n=$('#ngName').value.trim(),a=num($('#ngAmt').value);if(!n||!a)return;editSet(s=>s.goals=[...(s.goals||[]),{id:uid(),name:n,target:a,paid:false}]);toast('נוסף יעד: '+n)}
   if(e.target.id==='addCat'){const n=$('#newCat').value.trim();catOpen=true;if(n&&!S.settings.cats.includes(n))editSet(s=>s.cats=[...s.cats,n])}
   if(e.target.id==='addShift'){const s={id:uid(),date:$('#sDate').value||todayStr,start:$('#sStart').value,end:$('#sEnd').value,brk:+$('#sBrk').value||0};
@@ -499,7 +543,7 @@ V.addEventListener('click',e=>{
   if(b.id==='gLogin'){login();return}
   if(b.id==='noAcct'){initLegacy();return}
   if(b.dataset.del){const f=findItem(b.dataset.del);if(!f)return;const{k,i:old}=f;if(editing===old.id)editing=null;editMonth(k,m=>m.items=m.items.filter(i=>i.id!==old.id));toast('נמחק',()=>editMonth(k,m=>m.items.push(old)))}
-  else if(b.dataset.edit){editing=b.dataset.edit;render();const ek=findItem(editing),fm=document.querySelector(ek&&ek.i.kind==='extra'?'#addExtra':'#addOut,#addIn,#addVar');if(fm){fm.scrollIntoView({block:'center'});const a=fm.querySelector('input[type=number]');a&&a.focus()}}
+  else if(b.dataset.edit){editing=b.dataset.edit;render();const ek=findItem(editing),fm=document.querySelector(ek&&ek.i.kind==='extra'?'#addExtra':'#addOut,#addIn,#addVar,#addDon');if(fm){fm.scrollIntoView({block:'center'});const a=fm.querySelector('input[type=number]');a&&a.focus()}}
   else if(b.id==='cancelEd'){editing=null;render()}
   else if(b.dataset.wform){wform=b.dataset.wform;editing=null;render()}
   else if(b.dataset.wp){wp=b.dataset.wp;render()}
