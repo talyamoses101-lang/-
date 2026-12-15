@@ -48,7 +48,7 @@ const round = n => Math.round(n * 100) / 100;
  * account: { email } from Firebase Auth (the user's own address)
  */
 export function buildFacts(docs, now = new Date(), account = {}) {
-  const st = { maaserPct: 10, remindFreq: '2weeks', quietShabbat: true, sendHour: '09:00', emailAuto: false, emailTo: '', donGoal: 0, ...(docs.settings || {}) };
+  const st = { maaserPct: 10, remindFreq: '2weeks', quietShabbat: true, sendHour: '09:00', emailAuto: false, emailTo: '', ...(docs.settings || {}) };
   const t = ilParts(now), y = String(t.y), ym = `${y}-${String(t.m).padStart(2, '0')}`;
   let owedY = 0, maaserThisMonth = 0;
   const donations = [];
@@ -60,7 +60,6 @@ export function buildFacts(docs, now = new Date(), account = {}) {
   }
   const yearDon = donations.filter(i => (i.date || '').startsWith(y));
   const givenY = yearDon.reduce((s, i) => s + (+i.amt || 0), 0);
-  const givenMonth = donations.filter(i => (i.date || '').startsWith(ym)).reduce((s, i) => s + (+i.amt || 0), 0);
   const leftY = Math.max(0, owedY - givenY);
   const todayUTC = Date.UTC(t.y, t.m - 1, t.d);
   const daysToYearEnd = Math.round((Date.UTC(t.y, 11, 31) - todayUTC) / 864e5);
@@ -103,7 +102,6 @@ export function buildFacts(docs, now = new Date(), account = {}) {
       shareGiven: owedY ? round(Math.min(1, givenY / owedY)) : null,
       thisMonth: round(maaserThisMonth),
     },
-    monthlyGoal: { goal: +st.donGoal || 0, givenThisMonth: round(givenMonth) },
     daysToYearEnd, endThresholdDays: END_DAYS,
     lastDonationDate: lastDon, daysSinceDonation,
     memory: { lastSentAt: lastSent ? lastSent.at : null, lastSentRoute: lastSent ? lastSent.route || null : null, daysSinceSent, thanksSentThisYear, recent: entries.slice(-5).map(e => ({ at: e.at, status: e.status, route: e.route || null, why: cleanText(e.why, 160) })) },
