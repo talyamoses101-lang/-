@@ -182,6 +182,13 @@ label>span{position:relative;display:block}label>span b{position:absolute;inset-
 
 /* ---------- settings, advisor, agent ---------- */
 .sgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px}
+.flds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}
+.fld{display:grid;gap:6px;align-content:start}.fld>label{font-size:14px;color:var(--ink);font-weight:500}
+.unit{position:relative;display:block}.unit input{padding-inline-end:38px}
+.unit b{position:absolute;inset-inline-end:14px;top:50%;transform:translateY(-50%);color:var(--mute);font-weight:400;pointer-events:none}
+.hint{margin:0;font-size:13px;line-height:1.45;color:var(--mute)}
+.sgrid>.wide{grid-column:1/-1}
+@media(max-width:700px){.flds{grid-template-columns:minmax(0,1fr)}}
 .sh{display:flex;align-items:center;gap:10px;font-size:19px}
 .ic{width:36px;height:36px;border-radius:10px;background:var(--mintSoft);color:var(--greenInk);display:grid;place-items:center;flex:none}
 .opt{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
@@ -601,15 +608,13 @@ const okMail=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v||'');
 const mailTo=()=>S.settings.emailTo||(fbUser&&fbUser.email)||'';
 function vSettings(){
   const st=S.settings,P=+st.maaserPct||0;
-  const recent=[0,1,2,3,4,5].map(i=>calc(shift(thisKey,-i))).filter(c=>c.has&&c.salary>0).slice(0,3);
-  const expM=recent.length?recent.reduce((t,c)=>t+c.salary*P/100,0)/recent.length:0,dg=+st.donGoal||0;
   const tg=(key,on,lab)=>`<button class="tgl ${on?'on':''}" data-tset="${key}" role="switch" aria-checked="${!!on}" aria-label="${lab}"></button>`;
   return `<section class="band"><div class="wrap">
   <div class="top"><div><h2>הגדרות</h2><p class="mute" style="margin:0">כל שינוי נשמר מיד, ואפשר לבטל אותו מההודעה שמופיעה למטה.</p></div></div>
-  <div class="panel"><h3>סכומים קבועים</h3><div class="form">
-   <label>שכר דירה והוצאות קבועות לחודש (₪)<input data-set="rent" data-name="שכר דירה וקבועות" type="number" inputmode="decimal" min="0" value="${+st.rent||0}"></label>
-   <label>אחוז מעשר כספים<span><input data-set="maaserPct" data-name="אחוז מעשר" type="number" inputmode="decimal" min="0" max="100" value="${P}"><b>%</b></span><span class="small">חל על המשכורת בכל החודשים. כיבוי לחודש אחד עושים במתג שבמסך ״החודש״.</span></label>
-   <label>יעד חיסכון מההכנסה (לא חובה)<span><input data-set="saveGoal" data-name="יעד חיסכון" type="number" inputmode="decimal" min="0" max="100" value="${+st.saveGoal||''}" placeholder="למשל 15"><b>%</b></span></label>
+  <div class="panel"><h3>סכומים קבועים</h3><div class="flds">
+   <div class="fld"><label for="sRent">שכר דירה והוצאות קבועות</label><span class="unit"><input id="sRent" data-set="rent" data-name="שכר דירה וקבועות" type="number" inputmode="decimal" min="0" value="${+st.rent||0}"><b>₪</b></span><p class="hint">חוזר כל חודש.</p></div>
+   <div class="fld"><label for="sPct">אחוז מעשר כספים</label><span class="unit"><input id="sPct" data-set="maaserPct" data-name="אחוז מעשר" type="number" inputmode="decimal" min="0" max="100" value="${P}"><b>%</b></span><p class="hint">חל על המשכורת בכל חודש.</p></div>
+   <div class="fld"><label for="sGoal">יעד חיסכון מההכנסה</label><span class="unit"><input id="sGoal" data-set="saveGoal" data-name="יעד חיסכון" type="number" inputmode="decimal" min="0" max="100" value="${+st.saveGoal||''}" placeholder="למשל 15"><b>%</b></span><p class="hint">לא חובה.</p></div>
   </div></div>
   <div class="sgrid">
    <div class="panel"><h3 class="sh"><span class="ic">${ic('bell',20)}</span>תדירות תזכורות</h3>
@@ -618,18 +623,13 @@ function vSettings(){
     <div class="sw2"><div><b>שקט בשבת וחג</b><div class="small mute">לא לשלוח מיילים מכניסת שבת עד צאתה</div></div>${tg('quietShabbat',st.quietShabbat!==false,'שקט בשבת וחג')}</div>
     <div class="sw2"><div><b>שעת שליחה</b></div><select data-sset="sendHour" data-name="שעת שליחה" style="width:130px" aria-label="שעת שליחה">${['07:00','08:00','09:00','12:00','17:00','20:00'].map(h=>`<option ${(st.sendHour||'09:00')===h?'selected':''}>${h}</option>`).join('')}</select></div>
    </div>
-   <div class="panel"><h3 class="sh"><span class="ic">${ic('heart',20)}</span>יעד תרומה חודשי</h3>
-    <p class="small mute" style="margin:0">התחייבות קבועה. הסוכן רק מזכיר מתי ואיך, ולא קושר אותה לקופת המחיה.</p>
-    <label class="bigin" style="margin-top:12px;max-width:260px"><span><input data-set="donGoal" data-name="יעד תרומה חודשי" type="number" inputmode="decimal" min="0" value="${dg||''}" placeholder="0" aria-label="יעד תרומה חודשי בשקלים"><b>₪</b></span></label>
-    <div class="calc" style="max-width:none"><div><span>מעשר צפוי לחודש (${P}%)</span><span class="num">${expM?ils(expM):'—'}</span></div><div><span>היעד שלך</span><span class="num">${ils(dg)}</span></div><div class="tot"><span>כמה מהמעשר זה</span><span>${expM&&dg?Math.round(dg/expM*100)+'%':'—'}</span></div></div>
-   </div>
    <div class="panel"><h3 class="sh"><span class="ic">${ic('alert',20)}</span>התראה על חריגה</h3>
     <p class="small mute" style="margin:0">רק לקופת המחיה: הודעה במסך ״החודש״ כשההוצאות מהקופה מגיעות לאחוז הזה ממה שנכנס אליה באותו חודש.</p>
     <input type="range" min="50" max="130" step="10" data-set="alertPct" data-name="סף חריגה" value="${+st.alertPct||90}" aria-label="סף התראה באחוזים" style="margin-top:16px;padding:0;accent-color:var(--ink)">
     <div class="ticks"><span>50%</span><span>70%</span><span>90%</span><span>110%</span><span>130%</span></div>
     <p style="margin:14px 0 0">התראה ב־<b>${+st.alertPct||90}%</b> ממה שנכנס לקופה</p>
    </div>
-   <div class="panel"><h3 class="sh"><span class="ic">${ic('mail',20)}</span>שליחת מיילים</h3>
+   <div class="panel wide"><h3 class="sh"><span class="ic">${ic('mail',20)}</span>שליחת מיילים</h3>
     <div class="sw2" style="border:0;padding-top:4px"><div><b>שליחה אוטומטית</b><div class="small mute">הסוכן שולח תזכורות לבד, וכל מייל שנשלח נרשם במסך <a href="#agent">סוכן תזכורות</a>. ההדלקה והכיבוי באחריותך.</div></div>${tg('emailAuto',st.emailAuto,'שליחה אוטומטית של מיילים')}</div>
     <label style="margin-top:6px">כתובת מייל לתזכורות<input data-sset="emailTo" data-name="כתובת מייל" type="email" dir="ltr" style="text-align:right" value="${esc(mailTo())}" placeholder="name@example.com"></label>
     ${st.emailAuto?`<div class="note ok" style="margin-top:12px">${ic('check')}<span>פעיל: ${FREQ[st.remindFreq||'2weeks']}, בשעה ${esc(st.sendHour||'09:00')}. <button class="ghost danger" data-stop style="min-height:34px;margin-top:6px">${ic('pause',15)} לעצור עכשיו</button></span></div>`:''}

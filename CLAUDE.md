@@ -15,7 +15,7 @@
 - נתיב: `users/{uid}/budget/{docId}`. כל מסמך כולל שדה `_k` עם המזהה שלו.
 - מסמך `settings`: `cats`, `rent`, `maaserPct`, `goals`, `donOpen`, וגם:
   `saveGoal` (% יעד חיסכון, 0 = אין), `alertPct` (סף התראה לקופת המחיה, ברירת מחדל 90),
-  `donGoal` (יעד תרומה חודשי ב־₪), `remindFreq` (`week`/`2weeks`/`month`/`never`), `quietShabbat`, `sendHour` (`"09:00"`),
+  `donGoal` (יעד תרומה חודשי ב־₪; הוסר מהממשק, היעד הוא יתרת המעשר. לא למחוק נתונים קיימים), `remindFreq` (`week`/`2weeks`/`month`/`never`), `quietShabbat`, `sendHour` (`"09:00"`),
   `emailAuto` (שליחת מיילים אוטומטית, true/false), `emailTo`, `emailOnAt`/`emailOffAt` (מתי הודלק/כובה, ISO).
   `rate` ו־`deduct` נשארו מעמוד שעות העבודה שהוסר; לא למחוק אותם.
 - מסמך לכל חודש: `m-YYYY-MM` (`income`, `rent` (null = לפי ההגדרות), `maaser` (מתג החודש), `livIn`, `items`, `shifts`).
