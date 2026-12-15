@@ -153,13 +153,39 @@ label>span{position:relative;display:block}label>span b{position:absolute;inset-
 .note{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:12px 14px;background:var(--soft);font-size:14px}
 .note.ok{background:var(--mintSoft);color:#173d2b}.note.warn{background:var(--warnBg);color:var(--warnInk)}
 
+
+/* ---------- month screen pieces ---------- */
+.sn{width:36px;height:36px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:17px;margin-bottom:10px}
+.vl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
+.tgl{width:46px;min-height:28px;height:28px;padding:0;border-radius:999px;background:#d7d9dc;border:0;position:relative;flex:none}
+.tgl:after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:inset .15s}
+.tgl.on{background:var(--green)}.tgl.on:after{inset-inline-start:21px}
+
+/* ---------- dialogs ---------- */
+.ov{position:fixed;inset:0;background:#0b0b1059;z-index:80;display:grid;place-items:center;padding:16px}
+.ov[hidden]{display:none}
+.dlg{background:var(--card);border-radius:22px;width:min(600px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:24px 26px;box-shadow:0 30px 80px #0004}
+.dlg h3{font-size:22px;margin:12px 0 6px}
+.ic3{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--mintSoft);color:var(--greenInk)}
+.ic3.w{background:var(--warnBg);color:#b3541e}
+.sum{background:var(--soft);border-radius:14px;padding:12px 16px;margin:14px 0;font-size:14px}
+.sum div{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
+.acts2{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.xr{display:grid;grid-template-columns:14px minmax(0,1fr) 96px 90px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.xr input{min-height:38px;padding:4px 8px;text-align:center}
+.xr .num{text-align:left}
+.xr .pct{position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);color:var(--mute);font-weight:400}
+.xbar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:var(--soft);margin:14px 0 4px;gap:2px}
+.xbar i{display:block;height:100%}
+.xsum{font-size:14px;font-weight:500}.xsum.bad{color:var(--bad)}.xsum.ok{color:var(--greenInk)}
+
 /* ---------- toast ---------- */
 .toast{position:fixed;bottom:20px;inset-inline:16px;margin:auto;max-width:460px;background:var(--ink);color:#fff;border-radius:14px;padding:10px 12px 10px 18px;display:none;gap:16px;align-items:center;justify-content:space-between;z-index:70;box-shadow:0 10px 30px #0003;font-size:15px}
 .toast.show{display:flex}.toast button{background:#fff;color:var(--ink);border-color:#fff;min-height:36px;padding:4px 14px}
 
 @media(max-width:1000px){.g4{grid-template-columns:1fr 1fr}.g4 .main{grid-column:1/-1}}
 @media(max-width:900px){.g2,.g3,.hero,.grid2{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.g4{grid-template-columns:minmax(0,1fr)}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.cat{grid-template-columns:6.5em minmax(0,1fr) auto}}
+@media(max-width:600px){.k{padding:14px}.k .v{font-size:24px}.k .l{font-size:13px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.cat{grid-template-columns:6.5em minmax(0,1fr) auto}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
 <div class="mtop"><span class="logo"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 64 64"><use href="#logo"/></svg>כיס מסודר</span><span class="mtitle" id="mtitle"></span><button class="icon" id="menuBtn" aria-label="פתיחת התפריט" aria-expanded="false" aria-controls="side" data-ic="menu"></button></div>
 <div class="shell">
@@ -175,6 +201,7 @@ label>span{position:relative;display:block}label>span b{position:absolute;inset-
 <footer class="band" style="padding-top:16px;padding-bottom:16px"><div class="wrap small mute" style="display:flex;gap:8px;align-items:flex-start"><span data-ic="alert"></span><span>זה אתר לדוגמה. לא להכניס נתונים כספיים אמיתיים או מידע אישי: הנתונים נשמרים אצל בעלת האתר ב־Firebase, והיא יכולה לראות אותם.</span></div></footer>
 </div>
 </div>
+<div class="ov" id="ov" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="tmsg"></span><button id="undo"><span data-ic="undo"></span> ביטול</button></div>
 <script>
 {
@@ -239,15 +266,20 @@ $('#menuBtn').onclick=()=>menu(true);$('#menuX').onclick=()=>menu(false);$('#scr
 $('#tabs').addEventListener('click',e=>{if(e.target.closest('a')&&document.body.classList.contains('menu'))menu(false)});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('menu'))menu(false)});
 
-function calc(k){
-  const m=month(k),st=S.settings,has=!!S.months[k];
-  const salary=+m.income||0,extra=m.items.filter(i=>i.kind==='extra').reduce((t,i)=>t+ +i.amt,0),extraM=m.items.filter(i=>i.kind==='extra'&&i.maaser).reduce((t,i)=>t+ +i.amt,0),inc=salary+extra;
-  const rent=m.rent!=null?+m.rent:st.rent,maaser=m.maaser?(salary+extraM)*st.maaserPct/100:0;
+/* One-time income (kind 'extra'):
+   - new items carry split:{maaser,save,living} in percent (sums to 100). The maaser and living parts
+     are taken exactly as chosen; the rest stays in the month and goes to savings.
+   - old items carry maaser:true/false: ma'aser at the settings percent, only when the month's ma'aser is on. */
+function calc(k,mo){
+  const m=mo||month(k),st=S.settings,has=!!S.months[k],P=(+st.maaserPct||0)/100;
+  const salary=+m.income||0,ex=m.items.filter(i=>i.kind==='extra'),extra=ex.reduce((t,i)=>t+ +i.amt,0),inc=salary+extra;
+  let exM=0,exL=0;for(const i of ex){if(i.split){exM+=i.amt*(+i.split.maaser||0)/100;exL+=i.amt*(+i.split.living||0)/100}else if(i.maaser&&m.maaser)exM+=i.amt*P}
+  const rent=m.rent!=null?+m.rent:+st.rent||0,salM=m.maaser?salary*P:0,maaser=salM+exM;
   const sum=f=>m.items.filter(f).reduce((t,i)=>t+ +i.amt,0);
   const living=sum(i=>i.kind==='living'),vari=sum(i=>i.kind==='variable');
-  const livIn=+m.livIn||0,open=k>=thisKey;
-  const save=inc-rent-maaser-livIn-vari;
-  return{m,has,salary,extra,extraM,inc,rent,maaser,living,livIn,vari,save,open,exp:rent+maaser+livIn+vari};
+  const livIn=+m.livIn||0,livAll=livIn+exL,open=k>=thisKey;
+  const save=inc-rent-maaser-livAll-vari;
+  return{m,has,salary,extra,exM,exL,salM,inc,rent,maaser,living,livIn,livAll,vari,save,open,exp:rent+maaser+livAll+vari};
 }
 function totals(){
   let saved=0;
@@ -305,7 +337,7 @@ async function startCloud(u){
     S.settings={...DEF};S.months={};
     let migrate=false;
     if(snap.empty&&!snap.metadata.fromCache){loadLocal();migrate=true}else snap.forEach(d=>applyDoc(d.data()));
-    store={save:(key,val)=>F.setDoc(F.doc(col,key),val)};
+    store={save:(key,val)=>F.setDoc(F.doc(col,key),val),del:key=>F.deleteDoc(F.doc(col,key))};
     mode='fb';ready=true;$('#acct').style.display='';setStatus('מחוברת · נשמר בחשבון');render();
     if(migrate){persist('settings');for(const k of Object.keys(S.months))persist('m-'+k)}
   }catch(e){showLogin(FB_ERR[e.code]||'לא הצלחתי לטעון את הנתונים ('+(e.code||e.message)+')')}
@@ -336,7 +368,7 @@ async function initLegacy(){
     const snap=await col.get();
     if(done)return;
     for(const d of snap.docs)applyDoc(d.data());
-    store={save:(key,val)=>col.doc(key).set(val)};
+    store={save:(key,val)=>col.doc(key).set(val),del:key=>col.doc(key).set({})};
     clearTimeout(timer);done=true;ready=true;setStatus('נשמר בחשבון שלך');render();
   }catch(e){clearTimeout(timer);fallback('נשמר בדפדפן הזה בלבד')}
 }
@@ -360,7 +392,10 @@ function wEntries(){
   const r=[];
   for(const[k,m]of Object.entries(S.months)){
     if(+m.livIn>0)r.push({id:'t-'+k,type:'in',transfer:true,date:k+'-01',amt:+m.livIn,note:'העברה מהמשכורת של '+label(k)});
-    for(const i of m.items||[])if(i.kind==='living'||i.kind==='deposit')r.push({...i,type:i.kind==='living'?'out':'in'});
+    for(const i of m.items||[]){
+      if(i.kind==='living'||i.kind==='deposit')r.push({...i,type:i.kind==='living'?'out':'in'});
+      else if(i.kind==='extra'&&i.split&&+i.split.living>0)r.push({id:'xl-'+i.id,type:'in',transfer:true,date:i.date||k+'-01',amt:i.amt*i.split.living/100,note:'מהכנסה חד־פעמית'+(i.note?': '+i.note:'')});
+    }
   }
   return r.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
 }
@@ -422,71 +457,71 @@ function vWallet(){
     </details>
   </div></section>`;
 }
+const SH=['ינו׳','פבר׳','מרץ','אפר׳','מאי','יוני','יולי','אוג׳','ספט׳','אוק׳','נוב׳','דצמ׳'];
+function donSum(){
+  const st=S.settings,all=[];let owed=0,owedY=0;const y=String(now.getFullYear());
+  for(const[k,m]of Object.entries(S.months)){const c=calc(k);owed+=c.maaser;if(k.startsWith(y))owedY+=c.maaser;for(const i of m.items||[])if(i.kind==='donation')all.push(i)}
+  all.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const open=+st.donOpen||0,need=owed+open,given=sumA(all),left=need-given,givenY=sumA(all.filter(i=>(i.date||'').startsWith(y)));
+  return{all,owed,owedY,open,need,given,left,givenY,y};
+}
+const splitTxt=i=>i.split?[['מעשר','maaser'],['חיסכון','save'],['קופה','living']].filter(([,k])=>+i.split[k]).map(([n,k])=>n+' '+(+i.split[k])+'%').join(', '):(i.maaser?'עם מעשר':'בלי מעשר');
+let penEdit=null;
+function penRow(key,name,sub,val){
+  return `<div class="vl"><span>${name}${sub?` <span class="small mute">${sub}</span>`:''}</span>${penEdit===key?`<span><input id="penIn" data-pk="${key}" type="number" inputmode="decimal" min="0" value="${val??''}" aria-label="${name}" style="width:110px;min-height:36px;padding:4px 8px"></span>`:`<span class="num">${ils(val||0)}</span>`}<button class="pen" data-pen="${key}" aria-label="עריכת ${name}" title="עריכה">${ic('pen',15)}</button></div>`;
+}
 function vMonth(){
-  const c=calc(cur),st=S.settings,mn=label(cur).split(' ')[0];
-  const segs=[['שכר דירה וקבועות',c.rent,'var(--rent)'],['מעשר כספים '+st.maaserPct+'%',c.maaser,'var(--maaser)'],['הועבר לקופת המחיה',c.livIn,'var(--living)'],['הוצאות משתנות',c.vari,'var(--var)'],['נשאר לחיסכון',Math.max(0,c.save),'var(--save)']];
+  const c=calc(cur),st=S.settings,mn=label(cur).split(' ')[0],pk=shift(cur,-1),pc=calc(pk),D=donSum(),bal=wBalance();
+  const segs=[['שכר דירה וקבועות',c.rent,'var(--rent)'],['מעשר כספים',c.maaser,'var(--maaser)'],['קופת המחיה',c.livAll,'var(--living)'],['הוצאות משתנות',c.vari,'var(--var)'],['חיסכון ויעדים',Math.max(0,c.save),'var(--save)']];
   const base=Math.max(c.inc,c.exp)||1;
-  const vars=c.m.items.filter(i=>i.kind==='variable').sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  const prevM=month(shift(cur,-1));
-  const dflt=cur===thisKey?todayStr:cur+'-01';
-  const list=(arr,cat)=>arr.length?`<table class="stack"><thead><tr><th>תאריך</th>${cat?'<th>קטגוריה</th>':''}<th>על מה</th><th class="n">סכום</th><th></th></tr></thead><tbody>${arr.map(i=>`<tr><td class="num">${esc((i.date||'').split('-').reverse().slice(0,2).join('/'))}</td>${cat?'<td>'+esc(i.cat)+'</td>':''}<td>${esc(i.note)}</td><td class="n num">${ils(+i.amt)}</td><td class="acts">${rowActs(i.id)}</td></tr>`).join('')}</tbody></table>`:'';
-  const ev=editing&&findItem(editing),vi=ev&&ev.i.kind==='variable'?ev.i:null,vv=(k,d)=>vi&&vi[k]!=null?esc(vi[k]):d;
-  const xi=ev&&ev.i.kind==='extra'?ev.i:null,xv=(k,d)=>xi&&xi[k]!=null?esc(xi[k]):d;
-  const extras=c.m.items.filter(i=>i.kind==='extra').sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  return `<section class="hero">
-  <div class="field">
-    <div class="mute">נשאר לחיסכון ב${mn}</div>
-    <div class="big num ${c.save<0?'bad':''}">${ils(c.save)}</div>
-    <div class="small">${c.inc>0?(c.save<0?'יצאת יותר ממה שנכנס החודש.':'זה '+pct(c.save/c.inc)+' ממה שנכנס החודש. הסכום הזה הולך ליעדי החיסכון.'):'מתחילים בשלב 1 למטה: רושמים כמה כסף נכנס החודש.'}</div>
-    <div class="calc num">
-      <div><span>נכנס${c.extra?' (כולל '+ils(c.extra)+' חד־פעמי)':''}</span><span>${ils(c.inc)}</span></div>
-      <div><span>− שכר דירה וקבועות</span><span>${ils(c.rent)}</span></div>
-      <div><span>− מעשר כספים</span><span>${ils(c.maaser)}</span></div>
-      <div><span>− העברה לקופת המחיה</span><span>${ils(c.livIn)}</span></div>
-      <div><span>− הוצאות משתנות</span><span>${ils(c.vari)}</span></div>
-      <div class="tot"><span>= נשאר לחיסכון</span><span>${ils(c.save)}</span></div>
-    </div>
+  const sp=c.inc?c.save/c.inc:0,goal=+st.saveGoal||0;
+  const [y,mm]=cur.split('-').map(Number),daysLeft=new Date(y,mm,0).getDate()-now.getDate();
+  const diff=c.inc-pc.inc;
+  const ap=+st.alertPct||90,used=c.livAll?c.living/c.livAll*100:0;
+  const ks=[5,4,3,2,1,0].map(i=>shift(cur,-i)),vals=ks.map(k=>{const x=calc(k);return{k,has:x.has&&(x.inc>0||x.exp>0),v:x.save}});
+  const mx=Math.max(1,...vals.map(x=>Math.abs(x.v))),wd=vals.filter(x=>x.has),avg=wd.length?wd.reduce((t,x)=>t+x.v,0)/wd.length:0;
+  const vars=c.m.items.filter(i=>i.kind==='variable').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  const extras=c.m.items.filter(i=>i.kind==='extra').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  const sd=d=>esc((d||'').split('-').reverse().slice(0,2).join('/'));
+  const prevLiv=month(pk).livIn;
+  return `<section class="band"><div class="wrap">
+  <div class="top"><div><div class="mute small">סקירה חודשית</div><h2>${label(cur)}</h2></div>
+   <div class="chips"><span class="st">${ic(mode==='fb'?'cloud':'info',16)} ${mode==='fb'?'נשמר אוטומטית בחשבון':'נשמר בדפדפן הזה'}</span>${mode==='fb'?`<span class="st">${ic('shield',16)} רק את רואה את הנתונים</span>`:''}<button data-xopen>${ic('plus',16)} הכנסה חד־פעמית</button></div></div>
+  <div class="g4">
+   <div class="k main"><div class="l">נשאר לחיסכון</div><div class="v num ${c.save<0?'bad':''}">${ils(c.save)}</div>
+    ${c.inc?(goal?`<div class="meter" style="height:8px;margin:10px 0 6px" role="img" aria-label="${Math.round(sp*100)}% מתוך יעד של ${goal}%"><i style="width:${Math.max(0,Math.min(100,sp*100/goal*100))}%"></i></div><div class="small mute">${Math.round(sp*100)}% מההכנסה · היעד שלך ${goal}% (${ils(c.inc*goal/100)})</div>`:`<div class="small mute">${Math.round(sp*100)}% מההכנסה · הולך ליעדי החיסכון</div>`):'<div class="small mute">מתחילים ברישום ההכנסה למטה</div>'}</div>
+   <div class="k"><div class="l">${ic('cal',16)} נכנס החודש</div><div class="v num">${ils(c.inc)}</div>${pc.inc&&c.inc&&diff?`<span class="up ${diff<0?'dn':''}">${ic(diff<0?'down':'up',14)} ${ils(Math.abs(diff))} מ${HM[+pk.slice(5)-1]}</span>`:c.extra?`<span class="small mute">כולל ${ils(c.extra)} חד־פעמי</span>`:''}</div>
+   <div class="k"><div class="l">${ic('wallet',16)} נשאר בקופת המחיה</div><div class="v num ${bal<0?'bad':''}">${ils(bal)}</div><div class="small mute">${cur===thisKey&&daysLeft>0?'ל־'+daysLeft+' הימים הבאים':'יתרה שעוברת מחודש לחודש'}</div></div>
+   <div class="k"><div class="l">${ic('heart',16)} נשאר לתרום</div><div class="v num">${ils(Math.max(0,D.left))}</div><div class="small mute">${D.left<0?'תרמת מעבר למעשר':D.need?'מתוך '+ils(D.need)+' שהופרשו':'המעשר יחושב מההכנסות'}</div></div>
   </div>
-  <div class="env">
-    <h2>לאן הולך כל שקל</h2>
-    <div class="stackbar" role="img" aria-label="חלוקת ההכנסה">${segs.map(s=>`<i style="width:${s[1]/base*100}%;background:${s[2]}" title="${s[0]}"></i>`).join('')}</div>
+  ${c.livAll>0&&used>=ap?`<div class="note warn" role="status" style="margin-top:14px">${ic('alert')}<span>יצאו מקופת המחיה ${ils(c.living)} ב${mn}, שהם ${Math.round(used)}% ממה שנכנס אליה החודש (${ils(c.livAll)}). הסף שבחרת בהגדרות: ${ap}%. <a href="#wallet">לקופת המחיה</a></span></div>`:''}
+  <div class="g2">
+   <div class="panel"><div class="phead"><h3>לאן הולך כל שקל</h3><span class="small mute">סה״כ ${ils(c.inc)}</span></div>
+    <div class="stackbar" role="img" aria-label="חלוקת ההכנסה של ${mn}">${segs.map(s=>s[1]>0?`<i style="width:${s[1]/base*100}%;background:${s[2]}" title="${s[0]}"></i>`:'').join('')}</div>
     <div class="rows">${segs.map(s=>`<div class="row"><span class="sw" style="background:${s[2]}"></span><span>${s[0]}</span><span class="num">${ils(s[1])}</span><span class="pc num">${c.inc?Math.round(s[1]/c.inc*100)+'%':''}</span></div>`).join('')}</div>
-    <div class="row" style="border-bottom:0;font-weight:700;font-size:18px"><span></span><span>סה״כ הוצאות החודש</span><span class="num">${ils(c.exp)}</span><span class="pc num">${c.inc?Math.round(c.exp/c.inc*100)+'%':''}</span></div>
-  </div></section>
-
-  <section class="band"><div class="wrap" style="display:grid;gap:14px;max-width:900px">
-   <div class="panel">
-     <h3>1. כמה כסף נכנס לך ב${mn}?</h3>
-     <p class="mute small">הסכום נטו שנכנס לבנק מהמשכורת (מה שכתוב בתלוש בשורה ״נטו לתשלום״).</p>
-     <label class="bigin" style="max-width:360px">הכנסה נטו<span><input id="inc" type="number" inputmode="decimal" min="0" value="${c.m.income??''}" placeholder="למשל 3200"><b>₪</b></span></label>
-     <h3 style="margin-top:24px">הכנסה חד־פעמית</h3>
-     <form class="add" id="addExtra">
-      <label>ממה<input id="eNote" placeholder="מלגה" value="${xv('note','')}"></label>
-      <label>סכום (₪)<input id="eAmt" type="number" inputmode="decimal" min="0" step="0.01" required value="${xv('amt','')}"></label>
-      <label>תאריך<input id="eDate" type="date" value="${xv('date',dflt)}"></label>
-      <label class="chk" style="align-self:center"><input type="checkbox" id="eMaaser" ${xi&&xi.maaser?'checked':''}> להפריש מעשר</label>
-      <button>${xi?'שמירת השינוי':'הוספה'}</button>${xi?'<button type="button" class="ghost" id="cancelEd">ביטול</button>':''}
-     </form>
-     ${list(extras.map(i=>({...i,note:(i.note||'')+(i.maaser?' · עם מעשר':'')})),false)}
-   </div>
-   <div class="panel"><h3>2. מחלקים את הכסף</h3>
-     <div class="split">
-      <label>שכר דירה והוצאות קבועות<span><input id="rentM" type="number" inputmode="decimal" min="0" value="${c.m.rent??''}" placeholder="${st.rent||'0'}"><b>₪</b></span></label>
-      <div><span class="lbl">מעשר כספים (${st.maaserPct}%)</span><div class="auto num">${ils(c.maaser)}</div><label class="chk"><input type="checkbox" id="maaserOn" ${c.m.maaser?'checked':''}> להפריש מעשר החודש</label></div>
-      <label>כמה להעביר לקופת המחיה?<span><input id="livIn" type="number" inputmode="decimal" min="0" value="${c.m.livIn??''}" placeholder="כל סכום שתבחרי"><b>₪</b></span>
-       ${prevM.livIn?`<button class="ghost" type="button" id="sameLiv" style="margin-top:4px">כמו בחודש שעבר (${ils(prevM.livIn)})</button>`:''}</label>
-     </div>
-   </div>
-   <div class="panel"><h3>3. הוצאות משתנות</h3>
-     <p class="mute small">הוצאות שלא תוכננו מראש, כמו שיננית, תיקון או מתנה. הן יורדות מהחיסכון של החודש.</p>
-     <form class="add" id="addVar">
-      <label>על מה<input id="vNote" placeholder="שיננית" value="${vv('note','')}"></label>
-      <label>סכום (₪)<input id="vAmt" type="number" inputmode="decimal" min="0" step="0.01" required value="${vv('amt','')}"></label>
-      <label>תאריך<input id="vDate" type="date" value="${vv('date',dflt)}"></label>
-      <button>${vi?'שמירת השינוי':'הוספה'}</button>${vi?'<button type="button" class="ghost" id="cancelEd">ביטול</button>':''}
-     </form>
-     ${list(vars,false)}
-   </div>
+    ${c.save<0?`<p class="small" style="color:var(--bad);margin:10px 0 0">יצא ${ils(-c.save)} יותר ממה שנכנס החודש.</p>`:''}</div>
+   <div class="panel"><div class="phead"><h3>חיסכון ב־6 החודשים האחרונים</h3><span class="small mute">${wd.length?'ממוצע '+ils(avg):''}</span></div>
+    <div class="bars" role="img" aria-label="חיסכון לפי חודש">${vals.map(x=>`<div class="${x.k===cur?'cur':''}"><span class="num">${x.has?ils(x.v):'—'}</span><i class="${x.v<0?'neg':''}" style="height:${x.has?Math.max(3,Math.abs(x.v)/mx*120):3}px"></i></div>`).join('')}</div>
+    <div class="bl">${vals.map(x=>`<span>${SH[+x.k.slice(5)-1]}</span>`).join('')}</div>
+    <p class="small mute" style="margin:12px 0 0">${wd.length?'החודש המודגש הוא '+mn+'. חודש בלי נתונים מסומן בקו.':'כשתרשמי הכנסות, יופיע כאן כמה נחסך בכל חודש.'}</p></div>
+  </div>
+  <h3 style="font-size:20px;margin:30px 0 12px">עדכון החודש</h3>
+  <div class="g3">
+   <div class="panel"><div class="sn">1</div><h3>הכנסה נטו</h3>
+    <label class="bigin">המשכורת שנכנסה לבנק<span><input id="inc" type="number" inputmode="decimal" min="0" value="${c.m.income??''}" placeholder="למשל 3200"><b>₪</b></span></label>
+    ${extras.map(i=>`<div class="vl"><span>${esc(i.note||'הכנסה חד־פעמית')} <span class="small mute">· ${sd(i.date)} · ${splitTxt(i)}</span></span><span class="num">+${ils(+i.amt)}</span><button class="pen" data-xedit="${esc(i.id)}" aria-label="עריכת הכנסה" title="עריכה">${ic('pen',15)}</button></div>`).join('')}
+    <button class="ghost" data-xopen style="width:100%;margin-top:10px">${ic('plus',16)} הכנסה חד־פעמית</button></div>
+   <div class="panel"><div class="sn">2</div><h3>חלוקת הכסף</h3>
+    ${penRow('rent','שכר דירה וקבועות',c.m.rent==null&&st.rent?'· מההגדרות':'',c.m.rent??c.rent)}
+    <div class="vl"><span>מעשר ${+st.maaserPct||0}% <span class="small mute">· ${c.m.maaser?'מופעל החודש':'כבוי החודש'}${c.exM?' · כולל '+ils(c.exM)+' מחד־פעמי':''}</span></span><span class="num">${ils(c.maaser)}</span><button class="tgl ${c.m.maaser?'on':''}" id="maaserTgl" role="switch" aria-checked="${!!c.m.maaser}" aria-label="להפריש מעשר ב${mn}"></button></div>
+    ${penRow('livIn','לקופת המחיה',c.exL?'· ועוד '+ils(c.exL)+' מחד־פעמי':'',c.m.livIn)}
+    ${c.m.livIn==null&&prevLiv?`<button class="ghost" id="sameLiv" style="width:100%;margin-top:10px">כמו בחודש שעבר (${ils(prevLiv)})</button>`:''}
+    <p class="small mute" style="margin:10px 0 0">המעשר מחושב לבד (${+st.maaserPct||0}%). המתג מכבה אותו לחודש הזה בלבד. את האחוז משנים ב<a href="#settings">הגדרות</a>.</p></div>
+   <div class="panel"><div class="sn">3</div><h3>הוצאות משתנות</h3>
+    ${vars.length?vars.map(i=>`<div class="vl"><span>${esc(i.note||'הוצאה')} <span class="small mute">· ${sd(i.date)}</span></span><span class="num">${ils(+i.amt)}</span><button class="pen" data-vedit="${esc(i.id)}" aria-label="עריכת הוצאה" title="עריכה">${ic('pen',15)}</button></div>`).join(''):'<p class="small mute" style="margin:0">עוד אין הוצאות משתנות החודש.</p>'}
+    <button class="ghost" data-vopen style="width:100%;margin-top:10px">${ic('plus',16)} הוספת הוצאה</button>
+    <p class="small mute" style="margin:10px 0 0">הוצאות שלא תוכננו מראש, כמו תיקון או מתנה. הן יורדות מהחיסכון, ומסכמים אותן בסוף החודש.</p></div>
+  </div>
   </div></section>`;
 }
 function vGoals(){
@@ -512,8 +547,8 @@ function vGoals(){
   </div></section><div style="height:40px"></div>`;
 }
 function vYear(){
-  const y=cur.slice(0,4),rows=HM.map((n,i)=>{const k=mk(+y,i),c=calc(k);return{n,k,c,has:c.inc>0||c.exp>0}});
-  const T=rows.filter(r=>r.has).reduce((t,{c})=>({inc:t.inc+c.inc,rent:t.rent+c.rent,maaser:t.maaser+c.maaser,living:t.living+c.livIn,vari:t.vari+c.vari,exp:t.exp+c.exp,save:t.save+c.save}),{inc:0,rent:0,maaser:0,living:0,vari:0,exp:0,save:0});
+  const y=cur.slice(0,4),rows=HM.map((n,i)=>{const k=mk(+y,i),c=calc(k);return{n,k,c,has:c.has&&(c.inc>0||c.exp>0)}});
+  const T=rows.filter(r=>r.has).reduce((t,{c})=>({inc:t.inc+c.inc,rent:t.rent+c.rent,maaser:t.maaser+c.maaser,living:t.living+c.livAll,vari:t.vari+c.vari,exp:t.exp+c.exp,save:t.save+c.save}),{inc:0,rent:0,maaser:0,living:0,vari:0,exp:0,save:0});
   const st=s=>s===null?'<span class="mute">—</span>':s<0?'<span class="tag bad">חריגה</span>':'<span class="tag ok">תקין</span>';
   const anyImported=rows.some(r=>r.c.m.imported);
   return `<section class="band"><div class="wrap">
@@ -521,7 +556,7 @@ function vYear(){
   <div class="kpis"><div class="kpi">סה״כ הכנסות<b class="num">${ils(T.inc)}</b></div><div class="kpi">סה״כ הוצאות<b class="num">${ils(T.exp)}</b><span class="small mute">ממוצע ${ils(T.exp/(rows.filter(r=>r.has).length||1))} לחודש</span></div><div class="kpi hl">נחסך<b class="num">${ils(T.save)}</b></div></div>
   <p class="mute" style="margin:0 0 14px">מעבר בין שנים: בחיצים שבתפריט. לחיצה על שם חודש פותחת אותו.</p>
   <div class="panel scroll"><table><thead><tr><th>חודש</th><th class="n">הכנסה נטו</th><th class="n">קבועות</th><th class="n">מעשר</th><th class="n">לקופת מחיה</th><th class="n">משתנות</th><th class="n">סה״כ הוצאות</th><th class="n">חיסכון</th><th class="n">% חיסכון</th><th>סטטוס</th></tr></thead>
-  <tbody>${rows.map(({n,k,c,has})=>`<tr><td><a href="#month" data-go="${k}">${n}</a></td>${has?`<td class="n num">${ils(c.inc)}</td><td class="n num">${ils(c.rent)}</td><td class="n num">${ils(c.maaser)}</td><td class="n num">${ils(c.livIn)}</td><td class="n num">${ils(c.vari)}</td><td class="n num">${ils(c.exp)}</td><td class="n num"><b>${ils(c.save)}</b></td><td class="n num">${pct(c.save/(c.inc||1))}</td><td>${st(c.save)}</td>`:'<td colspan="8" class="mute small">אין נתונים</td><td>'+st(null)+'</td>'}</tr>`).join('')}</tbody>
+  <tbody>${rows.map(({n,k,c,has})=>`<tr><td><a href="#month" data-go="${k}">${n}</a></td>${has?`<td class="n num">${ils(c.inc)}</td><td class="n num">${ils(c.rent)}</td><td class="n num">${ils(c.maaser)}</td><td class="n num">${ils(c.livAll)}</td><td class="n num">${ils(c.vari)}</td><td class="n num">${ils(c.exp)}</td><td class="n num"><b>${ils(c.save)}</b></td><td class="n num">${pct(c.save/(c.inc||1))}</td><td>${st(c.save)}</td>`:'<td colspan="8" class="mute small">אין נתונים</td><td>'+st(null)+'</td>'}</tr>`).join('')}</tbody>
   <tfoot><tr><td>כל השנה</td><td class="n num">${ils(T.inc)}</td><td class="n num">${ils(T.rent)}</td><td class="n num">${ils(T.maaser)}</td><td class="n num">${ils(T.living)}</td><td class="n num">${ils(T.vari)}</td><td class="n num">${ils(T.exp)}</td><td class="n num">${ils(T.save)}</td><td class="n num">${pct(T.save/(T.inc||1))}</td><td>${st(T.inc?T.save:null)}</td></tr></tfoot></table></div>
   ${anyImported?'':`<div class="empty" style="margin-top:20px">יש לך נתונים מהאקסל הישן? אפשר לייבא את ספטמבר–דצמבר (הכנסה, הוצאות קבועות ומשתנות) לשנה הזו. חודש שכבר יש בו נתונים לא יידרס.<br><button style="margin-top:10px" id="imp">${ic('download',16)} ייבוא ספט׳–דצמ׳ ${y} מהאקסל</button></div>`}
   </div></section>`;
@@ -536,10 +571,7 @@ function vSettings(){
 }
 
 function vDonate(){
-  const st=S.settings,all=[];let owed=0,owedY=0;const y=String(now.getFullYear());
-  for(const[k,m]of Object.entries(S.months)){const c=calc(k);owed+=c.maaser;if(k.startsWith(y))owedY+=c.maaser;for(const i of m.items||[])if(i.kind==='donation')all.push(i)}
-  all.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  const open=+st.donOpen||0,need=owed+open,given=sumA(all),left=need-given,givenY=sumA(all.filter(i=>(i.date||'').startsWith(y)));
+  const st=S.settings,{all,owed,owedY,open,need,given,left,givenY,y}=donSum();
   const by={};all.forEach(i=>{const n=(i.note||'').trim()||'בלי שם';by[n]=(by[n]||0)+ +i.amt});
   const byTo=Object.entries(by).sort((a,b)=>b[1]-a[1]);
   const ed=editing&&findItem(editing),di=ed&&ed.i.kind==='donation'?ed.i:null,v=(k,d)=>di&&di[k]!=null?esc(di[k]):d;
@@ -565,7 +597,7 @@ function vDonate(){
       <button>${di?'שמירת השינוי':'רישום תרומה'}</button>${di?'<button type="button" class="ghost" id="cancelEd">ביטול</button>':''}
     </form><datalist id="dons">${byTo.map(([n])=>`<option value="${esc(n)}">`).join('')}</datalist>
     <div class="kpis"><div class="kpi">נתרם ב־${y}<b class="num">${ils(givenY)}</b></div><div class="kpi">מעשר שהופרש ב־${y}<b class="num">${ils(owedY)}</b></div><div class="kpi">מספר תרומות<b class="num">${all.length}</b></div></div>
-    <label style="max-width:320px">יתרת מעשר מלפני האתר (₪, לא חובה)<input data-set="donOpen" type="number" inputmode="decimal" min="0" value="${open||''}" placeholder="0"></label>
+    <label style="max-width:320px">יתרת מעשר מלפני האתר (₪, לא חובה)<input data-set="donOpen" data-name="יתרת מעשר מלפני האתר" type="number" inputmode="decimal" min="0" value="${open||''}" placeholder="0"></label>
     <p class="small mute">סכום שעוד היית חייבת לתרום לפני שהתחלת לרשום כאן. הוא מתווסף למה שנשאר לתרום.</p>
   </div></section>
   <section class="band"><div class="wrap grid2">
@@ -595,56 +627,162 @@ const num=v=>v===''||v==null?null:Math.max(0,+v);
 $('#prev').onclick=()=>{cur=shift(cur,route()==='year'?-12:-1);render()};
 $('#next').onclick=()=>{cur=shift(cur,route()==='year'?12:1);render()};
 addEventListener('hashchange',()=>{editing=null;render();scrollTo(0,0)});
-const V=$('#view');
-V.addEventListener('change',e=>{
-  const t=e.target,id=t.id;
-  if(id==='inc')editMonth(cur,m=>m.income=num(t.value));
-  else if(id==='livIn')editMonth(cur,m=>m.livIn=num(t.value));
-  else if(id==='rentM')editMonth(cur,m=>m.rent=num(t.value));
-  else if(id==='maaserOn')editMonth(cur,m=>m.maaser=t.checked);
-  else if(t.dataset.gname)editGoal(t.dataset.gname,g=>g.name=t.value.trim()||g.name);
-  else if(t.dataset.gamt)editGoal(t.dataset.gamt,g=>g.target=num(t.value)||0);
-  else if(t.dataset.gpaid)editGoal(t.dataset.gpaid,g=>g.paid=t.checked);
-  else if(t.dataset.cati!=null){const i=+t.dataset.cati,old=S.settings.cats[i],nw=t.value.trim();if(!nw||nw===old)return;catOpen=true;
-    for(const[k,m]of Object.entries(S.months))if((m.items||[]).some(x=>x.cat===old))editMonth(k,mm=>mm.items.forEach(x=>{if(x.cat===old)x.cat=nw}));
-    editSet(s=>s.cats=s.cats.map((c,j)=>j===i?nw:c));}
-  else if(t.dataset.set)editSet(s=>s[t.dataset.set]=num(t.value)||0);
+/* ---------- dialogs ---------- */
+let lastFocus=null;
+function openDlg(html){lastFocus=document.activeElement;$('#dlg').innerHTML=html;$('#ov').hidden=false;const f=$('#dlg').querySelector('[autofocus]')||$('#dlg').querySelector('input,button');f&&f.focus()}
+function closeDlg(){if($('#ov').hidden)return;$('#ov').hidden=true;$('#dlg').innerHTML='';if(lastFocus&&document.contains(lastFocus))lastFocus.focus()}
+$('#ov').addEventListener('mousedown',e=>{if(e.target.id==='ov')closeDlg()});
+addEventListener('keydown',e=>{
+  if($('#ov').hidden)return;
+  if(e.key==='Escape')closeDlg();
+  if(e.key==='Tab'){const f=[...$('#dlg').querySelectorAll('button:not(:disabled),input,select,a[href]')];if(!f.length)return;const a=f[0],z=f[f.length-1];
+    if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}
 });
-V.addEventListener('submit',e=>{
+/* A question before a step that can't simply be undone. o: {icon,warn,t,p,s:[[label,value]],n,ok,no,fn} */
+function ask(o){
+  openDlg(`<span class="ic3 ${o.warn?'w':''}">${ic(o.icon||'alert',24)}</span><h3 id="dlgT">${esc(o.t)}</h3><p class="mute" style="margin:0">${esc(o.p)}</p>
+  ${o.s?`<div class="sum">${o.s.map(([a,b])=>`<div><span class="mute">${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`:''}${o.n?`<p class="small mute" style="margin:0">${esc(o.n)}</p>`:''}
+  <div class="acts2"><button id="dOk">${esc(o.ok)}</button><button class="ghost" data-close autofocus>${esc(o.no||'ביטול')}</button></div>`);
+  $('#dOk').onclick=()=>{closeDlg();o.fn()};
+}
+/* Save one item (new or edited). The toast's ביטול puts everything back as it was. */
+function saveItem(it,oldId,msg){
+  const prev=oldId?findItem(oldId):null;
+  if(prev){S.months[prev.k]={...month(prev.k),items:month(prev.k).items.filter(x=>x.id!==oldId)};persist('m-'+prev.k)}
+  const k=(it.date||cur+'-01').slice(0,7);editMonth(k,m=>m.items.push(it));
+  toast(msg+(k!==cur&&route()==='month'?' (ב'+label(k)+')':''),()=>{const f=findItem(it.id);if(f)editMonth(f.k,m=>m.items=m.items.filter(x=>x.id!==it.id));if(prev)editMonth(prev.k,m=>m.items.push(prev.i))});
+}
+/* Change one value of a month; the toast can bring the old value back. */
+function setMonthVal(k,field,val,name){
+  const old=month(k)[field]??null;if(old===(val??null))return;
+  editMonth(k,m=>m[field]=val);
+  toast(name+': '+(val==null?'לפי ההגדרות':ils(val)),()=>editMonth(k,m=>m[field]=old));
+}
+function setSetting(key,val,name,fmt){
+  const old=S.settings[key];if(old===val)return;
+  editSet(s=>s[key]=val);
+  toast('נשמר: '+name+(fmt?' '+fmt(val):''),()=>editSet(s=>s[key]=old));
+}
+const dfltDate=()=>cur===thisKey?todayStr:cur+'-01';
+function varDlg(it){
+  openDlg(`<span class="ic3">${ic(it?'pen':'plus',24)}</span><h3 id="dlgT">${it?'עריכת הוצאה משתנה':'הוצאה משתנה'}</h3><p class="mute" style="margin:0">הוצאה שלא תוכננה מראש, כמו תיקון או מתנה. היא יורדת מהחיסכון של החודש.</p>
+  <form id="varF" class="form" style="margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))" ${it?`data-id="${esc(it.id)}"`:''}>
+   <label>על מה<input id="vNote" placeholder="שיננית" value="${esc(it?it.note:'')}" autofocus></label>
+   <label>סכום (₪)<input id="vAmt" type="number" inputmode="decimal" min="0" step="0.01" required value="${it?esc(it.amt):''}"></label>
+   <label>תאריך<input id="vDate" type="date" value="${esc(it?it.date:dfltDate())}"></label></form>
+  <div class="acts2"><button form="varF">${it?'שמירת השינוי':'הוספה'}</button><button class="ghost" data-close>ביטול</button>${it?`<button class="ghost danger" data-del="${esc(it.id)}" style="margin-inline-start:auto">${ic('trash',16)} מחיקה</button>`:''}</div>`);
+}
+/* One-time income: split by percent between ma'aser, savings and the living fund. Must reach exactly 100%. */
+const XC=[['maaser','מעשר','var(--maaser)'],['save','חיסכון ויעדים','var(--save)'],['living','קופת המחיה','var(--living)']];
+let xs=null;
+function xDlg(it){
+  const P=+S.settings.maaserPct||0,old=it&&!it.split?(it.maaser?P:0):P;
+  xs={id:it&&it.id,pc:it&&it.split?{...it.split}:{maaser:old,save:100-old,living:0}};
+  openDlg(`<span class="ic3">${ic('plus',24)}</span><h3 id="dlgT">${it?'עריכת הכנסה חד־פעמית':'הכנסה חד־פעמית'}</h3><p class="mute" style="margin:0">כסף שנכנס פעם אחת, כמו מלגה, מתנה או החזר. בוחרים לאן הוא הולך לפי אחוזים.</p>
+  <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-top:14px"><label>ממה<input id="xSrc" placeholder="מלגה" value="${esc(it?it.note:'')}" autofocus></label><label>סכום<span><input id="xAm" type="number" inputmode="decimal" min="0" step="0.01" value="${it?esc(it.amt):''}" style="font-weight:700"><b>₪</b></span></label><label>תאריך<input id="xDt" type="date" value="${esc(it?it.date:dfltDate())}"></label></div>
+  <div class="xbar" id="xBar" aria-hidden="true"></div>
+  <div id="xRows">${XC.map(([k,n,c])=>`<div class="xr"><span class="sw" style="background:${c}"></span><span>${n}</span><span style="position:relative"><input type="number" inputmode="decimal" min="0" max="100" data-xk="${k}" value="${+xs.pc[k]||0}" aria-label="${n} באחוזים"><b class="pct">%</b></span><b class="num" data-xa="${k}"></b></div>`).join('')}</div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px;flex-wrap:wrap"><span class="xsum" id="xSum" role="status"></span><button type="button" class="ghost" id="xDef" style="min-height:36px">לפי ההגדרות: ${P}% מעשר, השאר לחיסכון</button></div>
+  <p class="small mute" style="margin:10px 0 0">המעשר כאן נקבע לפי האחוז שבחרת לסכום הזה, גם אם המעשר של המשכורת כבוי החודש. החלק של קופת המחיה נכנס לקופה.</p>
+  <div class="acts2"><button id="xOk">${it?'שמירת השינוי':'לשמור ולחלק'}</button><button class="ghost" data-close>ביטול</button>${it?`<button class="ghost danger" data-del="${esc(it.id)}" style="margin-inline-start:auto">${ic('trash',16)} מחיקה</button>`:''}</div>`);
+  xDraw();
+}
+function xDraw(){
+  if(!xs||!$('#xAm'))return;
+  const a=+$('#xAm').value||0,tot=XC.reduce((t,[k])=>t+(+xs.pc[k]||0),0),ok=Math.abs(tot-100)<1e-9&&XC.every(([k])=>+xs.pc[k]>=0);
+  XC.forEach(([k])=>{$(`[data-xa="${k}"]`).textContent=ils(a*(+xs.pc[k]||0)/100);const i=$(`[data-xk="${k}"]`);if(+i.value!==+xs.pc[k]||i.value==='')i.value=+xs.pc[k]||0});
+  $('#xBar').innerHTML=XC.map(([k,n,c])=>`<i style="width:${Math.max(0,Math.min(100,+xs.pc[k]||0))}%;background:${c}"></i>`).join('');
+  $('#xSum').textContent=ok?'סה״כ 100%':tot<100?`חסרים ${+(100-tot).toFixed(2)}% כדי להגיע ל־100%`:`יותר מדי: ${+tot.toFixed(2)}%. צריך בדיוק 100%`;
+  $('#xSum').className='xsum '+(ok?'ok':'bad');$('#xOk').disabled=!ok||!(a>0);
+}
+function xSave(){
+  const a=num($('#xAm').value);if(!a)return;
+  const src=$('#xSrc').value.trim(),it={id:xs.id||uid(),kind:'extra',cat:'',amt:a,note:src,date:$('#xDt').value||dfltDate(),split:{maaser:+xs.pc.maaser||0,save:+xs.pc.save||0,living:+xs.pc.living||0}};
+  const was=xs.id;closeDlg();xs=null;
+  saveItem(it,was,was?'השינוי נשמר':'נוספה הכנסה: '+(src||'חד־פעמית')+' '+ils(a));
+}
+function maaserToggle(){
+  const c=calc(cur),mn=label(cur).split(' ')[0];
+  if(c.m.maaser){
+    const af=calc(cur,{...c.m,maaser:false});
+    ask({icon:'alert',warn:1,t:'לכבות את המעשר ל'+mn+'?',p:'המעשר הוא התחייבות שקבעת. אם תכבי אותו, החודש לא יופרש מעשר מהמשכורת.',
+      s:[['מעשר '+mn,ils(c.maaser)+' ← '+ils(af.maaser)],['נשאר לחיסכון',ils(c.save)+' ← '+ils(af.save)]],
+      n:'רק לחודש הזה. אפשר להדליק בחזרה בכל רגע. את האחוז עצמו משנים בהגדרות.',ok:'כן, לכבות ל'+mn,no:'להשאיר מופעל',
+      fn:()=>{const k=cur;editMonth(k,m=>m.maaser=false);toast('המעשר כובה ל'+mn,()=>editMonth(k,m=>m.maaser=true))}});
+  }else{const k=cur;editMonth(k,m=>m.maaser=true);toast('המעשר הופעל מחדש ל'+mn,()=>editMonth(k,m=>m.maaser=false))}
+}
+/* Undo for deleted or imported months: remove the saved document too. */
+function dropMonth(k){delete S.months[k];clearTimeout(pend['m-'+k]);if(!store){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}else if(store.del)store.del('m-'+k).catch(()=>setStatus('הביטול לא נשמר — נסי שוב'))}
+function renameCat(from,to){
+  for(const[k,m]of Object.entries(S.months))if((m.items||[]).some(x=>x.cat===from))editMonth(k,mm=>mm.items.forEach(x=>{if(x.cat===from)x.cat=to}));
+  editSet(s=>s.cats=s.cats.map(c=>c===from?to:c));
+}
+
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.xk&&xs){xs.pc[t.dataset.xk]=t.value===''?0:+t.value;xDraw();if(t.value==='')t.value='';}
+  else if(t.id==='xAm')xDraw();
+});
+document.addEventListener('change',e=>{
+  const t=e.target,id=t.id;
+  if(id==='inc')setMonthVal(cur,'income',num(t.value),'הכנסה נטו');
+  else if(id==='penIn'){const k=t.dataset.pk;penEdit=null;setMonthVal(cur,k,num(t.value),k==='rent'?'שכר דירה וקבועות':'לקופת המחיה')}
+  else if(t.dataset.gname||t.dataset.gamt||t.dataset.gpaid){const gid=t.dataset.gname||t.dataset.gamt||t.dataset.gpaid,old=(S.settings.goals||[]).find(g=>g.id===gid);if(!old)return;
+    editGoal(gid,g=>{if(t.dataset.gname)g.name=t.value.trim()||g.name;else if(t.dataset.gamt)g.target=num(t.value)||0;else g.paid=t.checked});
+    toast('היעד עודכן',()=>editGoal(gid,g=>Object.assign(g,old)))}
+  else if(t.dataset.cati!=null){const i=+t.dataset.cati,old=S.settings.cats[i],nw=t.value.trim();if(!nw||nw===old||S.settings.cats.includes(nw)){t.value=old;return}catOpen=true;
+    renameCat(old,nw);toast('שם הקטגוריה שונה ל'+nw,()=>{catOpen=true;renameCat(nw,old)})}
+  else if(t.dataset.set){const k=t.dataset.set;setSetting(k,num(t.value)||0,t.dataset.name||'ההגדרה')}
+});
+document.addEventListener('focusout',e=>{if(e.target.id==='penIn')setTimeout(()=>{if(penEdit){penEdit=null;render()}},0)});
+document.addEventListener('keydown',e=>{
+  if(e.target.id==='penIn'){if(e.key==='Enter')e.target.blur();if(e.key==='Escape'){e.stopPropagation();penEdit=null;render()}}
+});
+document.addEventListener('submit',e=>{
   e.preventDefault();
+  const id=e.target.id;
+  if(id==='varF'){const amt=num($('#vAmt').value);if(!amt)return;const was=e.target.dataset.id;
+    const it={id:was||uid(),kind:'variable',cat:'',amt,note:$('#vNote').value.trim(),date:$('#vDate').value||dfltDate()};closeDlg();
+    saveItem(it,was,was?'השינוי נשמר':'נרשמה הוצאה: '+ils(amt));return}
   const addIt=(kind,p,extra)=>{const amt=num($('#'+p+'Amt').value);if(!amt)return;
     const it={id:uid(),kind,cat:'',amt,note:$('#'+p+'Note').value.trim(),date:$('#'+p+'Date').value||todayStr,...extra};
-    const old=editing&&findItem(editing);editing=null;
-    if(old){it.id=old.i.id;const ok=old.k;S.months[ok]={...month(ok),items:month(ok).items.filter(x=>x.id!==it.id)};persist('m-'+ok)}
-    const k=it.date.slice(0,7);editMonth(k,m=>m.items.push(it));setTimeout(()=>$('#'+p+'Amt')&&$('#'+p+'Amt').focus(),0);
-    toast(old?'השינוי נשמר':(kind==='living'?'ירד מהקופה: ':kind==='deposit'?'נכנס לקופה: ':kind==='extra'?'נרשמה הכנסה: ':kind==='donation'?'נרשמה תרומה: ':'נרשמה הוצאה: ')+ils(amt)+(k!==cur&&(kind==='variable'||kind==='extra')?' (ב'+label(k)+')':''));};
-  if(e.target.id==='addVar')addIt('variable','v');
-  if(e.target.id==='addExtra')addIt('extra','e',{maaser:$('#eMaaser').checked});
-  if(e.target.id==='addOut')addIt('living','x',{cat:$('#xCat').value});
-  if(e.target.id==='addIn')addIt('deposit','d');
-  if(e.target.id==='addDon')addIt('donation','n');
-  if(e.target.id==='addGoal'){const n=$('#ngName').value.trim(),a=num($('#ngAmt').value);if(!n||!a)return;editSet(s=>s.goals=[...(s.goals||[]),{id:uid(),name:n,target:a,paid:false}]);toast('נוסף יעד: '+n)}
-  if(e.target.id==='addCat'){const n=$('#newCat').value.trim();catOpen=true;if(n&&!S.settings.cats.includes(n))editSet(s=>s.cats=[...s.cats,n])}
+    const old=editing&&findItem(editing);editing=null;if(old)it.id=old.i.id;
+    saveItem(it,old&&old.i.id,old?'השינוי נשמר':(kind==='living'?'ירד מהקופה: ':kind==='deposit'?'נכנס לקופה: ':'נרשמה תרומה: ')+ils(amt));
+    setTimeout(()=>$('#'+p+'Amt')&&$('#'+p+'Amt').focus(),0)};
+  if(id==='addOut')addIt('living','x',{cat:$('#xCat').value});
+  if(id==='addIn')addIt('deposit','d');
+  if(id==='addDon')addIt('donation','n');
+  if(id==='addGoal'){const n=$('#ngName').value.trim(),a=num($('#ngAmt').value);if(!n||!a)return;const g={id:uid(),name:n,target:a,paid:false};editSet(s=>s.goals=[...(s.goals||[]),g]);toast('נוסף יעד: '+n,()=>editSet(s=>s.goals=s.goals.filter(x=>x.id!==g.id)))}
+  if(id==='addCat'){const n=$('#newCat').value.trim();catOpen=true;if(n&&!S.settings.cats.includes(n)){editSet(s=>s.cats=[...s.cats,n]);toast('נוספה קטגוריה: '+n,()=>{catOpen=true;editSet(s=>s.cats=s.cats.filter(c=>c!==n))})}}
 });
-V.addEventListener('click',e=>{
+document.addEventListener('click',e=>{
   const b=e.target.closest('button,a');if(!b)return;
+  if(b.hasAttribute('data-close')){closeDlg();return}
   if(b.id==='gLogin'){login();return}
   if(b.id==='noAcct'){initLegacy();return}
-  if(b.dataset.del){const f=findItem(b.dataset.del);if(!f)return;const{k,i:old}=f;if(editing===old.id)editing=null;editMonth(k,m=>m.items=m.items.filter(i=>i.id!==old.id));toast('נמחק',()=>editMonth(k,m=>m.items.push(old)))}
-  else if(b.dataset.edit){editing=b.dataset.edit;render();const ek=findItem(editing),fm=document.querySelector(ek&&ek.i.kind==='extra'?'#addExtra':'#addOut,#addIn,#addVar,#addDon');if(fm){fm.scrollIntoView({block:'center'});const a=fm.querySelector('input[type=number]');a&&a.focus()}}
+  if(b.hasAttribute('data-xopen'))xDlg();
+  else if(b.dataset.xedit){const f=findItem(b.dataset.xedit);if(f)xDlg(f.i)}
+  else if(b.id==='xDef'){const P=+S.settings.maaserPct||0;xs.pc={maaser:P,save:100-P,living:0};xDraw()}
+  else if(b.id==='xOk')xSave();
+  else if(b.hasAttribute('data-vopen'))varDlg();
+  else if(b.dataset.vedit){const f=findItem(b.dataset.vedit);if(f)varDlg(f.i)}
+  else if(b.dataset.pen){penEdit=b.dataset.pen;render();const i=$('#penIn');if(i){i.focus();i.select()}}
+  else if(b.id==='maaserTgl')maaserToggle();
+  else if(b.dataset.del){closeDlg();const f=findItem(b.dataset.del);if(!f)return;const{k,i:old}=f;if(editing===old.id)editing=null;editMonth(k,m=>m.items=m.items.filter(i=>i.id!==old.id));toast('נמחק',()=>editMonth(k,m=>m.items.push(old)))}
+  else if(b.dataset.edit){editing=b.dataset.edit;render();const fm=document.querySelector('#addOut,#addIn,#addDon');if(fm){fm.scrollIntoView({block:'center'});const a=fm.querySelector('input[type=number]');a&&a.focus()}}
   else if(b.id==='cancelEd'){editing=null;render()}
   else if(b.dataset.wform){wform=b.dataset.wform;editing=null;render()}
   else if(b.dataset.wp){wp=b.dataset.wp;render()}
   else if(b.dataset.wnav){const d=+b.dataset.wnav;wa=wp==='week'?new Date(wa.getFullYear(),wa.getMonth(),wa.getDate()+7*d):wp==='month'?new Date(wa.getFullYear(),wa.getMonth()+d,1):new Date(wa.getFullYear()+d,0,1);render()}
   else if(b.dataset.gdel){const gs=S.settings.goals||[],i=gs.findIndex(g=>g.id===b.dataset.gdel);if(i<0)return;const old=gs[i];editSet(s=>s.goals=s.goals.filter(g=>g.id!==old.id));toast('היעד נמחק',()=>editSet(s=>{s.goals=[...s.goals];s.goals.splice(Math.min(i,s.goals.length),0,old)}))}
-  else if(b.dataset.gup){editSet(s=>{const g=[...s.goals],i=g.findIndex(x=>x.id===b.dataset.gup);if(i>0)[g[i-1],g[i]]=[g[i],g[i-1]];s.goals=g})}
-  else if(b.dataset.catdel){const i=+b.dataset.catdel;catOpen=true;if(S.settings.cats.length>1)editSet(s=>s.cats=s.cats.filter((c,j)=>j!==i))}
-  else if(b.id==='sameLiv')editMonth(cur,m=>m.livIn=month(shift(cur,-1)).livIn);
+  else if(b.dataset.gup){const before=[...(S.settings.goals||[])];editSet(s=>{const g=[...s.goals],i=g.findIndex(x=>x.id===b.dataset.gup);if(i>0)[g[i-1],g[i]]=[g[i],g[i-1]];s.goals=g});toast('סדר היעדים השתנה',()=>editSet(s=>s.goals=before))}
+  else if(b.dataset.catdel){const i=+b.dataset.catdel,n=S.settings.cats[i];catOpen=true;if(S.settings.cats.length>1){editSet(s=>s.cats=s.cats.filter((c,j)=>j!==i));toast('הקטגוריה נמחקה: '+n,()=>{catOpen=true;editSet(s=>{s.cats=[...s.cats];s.cats.splice(i,0,n)})})}}
+  else if(b.id==='sameLiv'){const v=month(shift(cur,-1)).livIn;setMonthVal(cur,'livIn',v,'לקופת המחיה')}
   else if(b.dataset.go){cur=b.dataset.go;editing=null}
-  else if(b.id==='imp'){const y=cur.slice(0,4);
-    let n=0;[['09',2481,1156,505],['10',2256,1185,675],['11',4487,1147,1048],['12',3193,1200,911]].forEach(([mm,inc,fix,v])=>{
-      if(S.months[y+'-'+mm])return;n++;S.months[y+'-'+mm]={income:inc,rent:fix,livIn:0,maaser:false,imported:true,shifts:[],items:[{id:uid(),kind:'variable',cat:'',amt:v,note:'הוצאות משתנות (מהאקסל)',date:y+'-'+mm+'-01'}]};persist('m-'+y+'-'+mm)});
-    render();toast(n?'יובאו '+n+' חודשים מהאקסל':'החודשים האלה כבר מלאים, לא יובא דבר')}
+  else if(b.id==='imp'){const y=cur.slice(0,4),added=[];
+    [['09',2481,1156,505],['10',2256,1185,675],['11',4487,1147,1048],['12',3193,1200,911]].forEach(([mm,inc,fix,v])=>{
+      const k=y+'-'+mm;if(S.months[k])return;added.push(k);S.months[k]={income:inc,rent:fix,livIn:0,maaser:false,imported:true,shifts:[],items:[{id:uid(),kind:'variable',cat:'',amt:v,note:'הוצאות משתנות (מהאקסל)',date:k+'-01'}]};persist('m-'+k)});
+    render();added.length?toast('יובאו '+added.length+' חודשים מהאקסל',()=>{added.forEach(dropMonth);render()}):toast('החודשים האלה כבר מלאים, לא יובא דבר')}
 });
 render();init();
 }
