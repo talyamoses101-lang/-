@@ -179,6 +179,40 @@ label>span{position:relative;display:block}label>span b{position:absolute;inset-
 .xbar i{display:block;height:100%}
 .xsum{font-size:14px;font-weight:500}.xsum.bad{color:var(--bad)}.xsum.ok{color:var(--greenInk)}
 
+
+/* ---------- settings, advisor, agent ---------- */
+.sgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px}
+.sh{display:flex;align-items:center;gap:10px;font-size:19px}
+.ic{width:36px;height:36px;border-radius:10px;background:var(--mintSoft);color:var(--greenInk);display:grid;place-items:center;flex:none}
+.opt{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.opt button{border-radius:999px;background:var(--card);color:var(--ink);border-color:var(--line);min-height:40px;padding:6px 16px}
+.opt button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.sw2{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+.cwrap{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:14px;align-items:start}
+.er{display:grid;grid-template-columns:14px minmax(0,1fr) 90px;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}
+.chat{display:flex;flex-direction:column;padding:0;overflow:hidden;position:sticky;top:16px}
+.chead{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.ava{width:40px;height:40px;border-radius:12px;background:var(--mintSoft);color:var(--greenInk);display:grid;place-items:center;flex:none}
+.msgs{min-height:260px;padding:20px;display:flex;flex-direction:column;gap:12px;background:var(--soft)}
+.b{max-width:88%;padding:12px 16px;border-radius:18px;font-size:15px}
+.b.bot{align-self:flex-end;background:var(--card);border:1px solid var(--line);border-end-end-radius:6px}
+.chat .chips{padding:12px 20px 0!important}
+.chip{font-size:13px;border-radius:999px;padding:6px 12px;min-height:34px;background:var(--card);color:var(--ink);border-color:var(--line)}
+.inp{display:flex;gap:10px;padding:12px 20px 18px}
+.opt2{display:flex;justify-content:space-between;gap:10px;padding:6px 10px!important;border-radius:8px;color:var(--mute)}
+.opt2.sel{color:var(--ink);background:var(--mintSoft);font-weight:700}
+.mail{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.mrow{display:grid;grid-template-columns:4em minmax(0,1fr);gap:8px;padding:8px 16px;border-bottom:1px solid var(--line);font-size:14px;background:var(--soft)}
+.mbody{padding:16px 18px;font-size:15px}
+.log{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.li2{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.li2:last-child{border:0}.li2 .ic3{width:40px;height:40px;border-radius:12px;background:var(--soft);color:var(--ink2)}
+.why2{font-size:13px;color:var(--mute);margin-top:2px}
+.fab{position:fixed;inset-inline-end:24px;bottom:24px;display:flex;align-items:center;gap:10px;background:var(--ink);color:#fff;border-radius:999px;padding:12px 20px;box-shadow:0 8px 24px #0003;font-weight:500;z-index:40;text-decoration:none;min-height:48px}
+.fab[hidden]{display:none}
+@media(max-width:900px){.sgrid,.cwrap{grid-template-columns:minmax(0,1fr)}.chat{position:static}.fab{inset-inline-end:16px;bottom:16px;padding:10px 16px}}
+
 /* ---------- toast ---------- */
 .toast{position:fixed;bottom:20px;inset-inline:16px;margin:auto;max-width:460px;background:var(--ink);color:#fff;border-radius:14px;padding:10px 12px 10px 18px;display:none;gap:16px;align-items:center;justify-content:space-between;z-index:70;box-shadow:0 10px 30px #0003;font-size:15px}
 .toast.show{display:flex}.toast button{background:#fff;color:var(--ink);border-color:#fff;min-height:36px;padding:4px 14px}
@@ -201,13 +235,14 @@ label>span{position:relative;display:block}label>span b{position:absolute;inset-
 <footer class="band" style="padding-top:16px;padding-bottom:16px"><div class="wrap small mute" style="display:flex;gap:8px;align-items:flex-start"><span data-ic="alert"></span><span>זה אתר לדוגמה. לא להכניס נתונים כספיים אמיתיים או מידע אישי: הנתונים נשמרים אצל בעלת האתר ב־Firebase, והיא יכולה לראות אותם.</span></div></footer>
 </div>
 </div>
+<a class="fab" id="fab" href="#advisor"><span data-ic="chat"></span> שאלי את היועץ</a>
 <div class="ov" id="ov" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="tmsg"></span><button id="undo"><span data-ic="undo"></span> ביטול</button></div>
 <script>
 {
 const HM=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
-const DEF={cats:['סופר','בילוי לבד','בילוי עם חברות','תחבורה','טלפון ואינטרנט','בריאות','ביגוד','בית וניקיון','אחר'],rent:0,maaserPct:10,rate:40,deduct:0,goals:[]};
-const S={settings:{...DEF},months:{}};
+const DEF={cats:['סופר','בילוי לבד','בילוי עם חברות','תחבורה','טלפון ואינטרנט','בריאות','ביגוד','בית וניקיון','אחר'],rent:0,maaserPct:10,rate:40,deduct:0,goals:[],saveGoal:0,alertPct:90,donGoal:0,remindFreq:'2weeks',quietShabbat:true,sendHour:'09:00',emailAuto:false,emailTo:''};
+const S={settings:{...DEF},months:{},log:null};
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ils=v=>(v<0?'−':'')+'₪'+Math.round(Math.abs(v)).toLocaleString('he-IL');
@@ -258,7 +293,7 @@ bulb:'<path d="M9 18h6M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.6
 clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'};
 const ic=(n,s=18)=>`<svg class="li" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IP[n]||''}</svg>`;
 document.querySelectorAll('[data-ic]').forEach(e=>e.insertAdjacentHTML('afterbegin',ic(e.dataset.ic,e.tagName==='BUTTON'?20:16)));
-const NAV=[['month','cal','החודש'],['wallet','wallet','קופת המחיה'],['goals','target','יעדי חיסכון'],['donate','heart','תרומות'],['year','chart','סיכום שנתי'],0,['settings','sliders','הגדרות']];
+const NAV=[['month','cal','החודש'],['wallet','wallet','קופת המחיה'],['goals','target','יעדי חיסכון'],['donate','heart','תרומות'],['year','chart','סיכום שנתי'],0,['advisor','chat','יועץ','בקרוב'],['agent','mail','סוכן תזכורות','בקרוב'],['settings','sliders','הגדרות']];
 $('#tabs').innerHTML=NAV.map(n=>n?`<a href="#${n[0]}" data-v="${n[0]}"><span class="ei">${ic(n[1],20)}</span>${n[2]}${n[3]?`<span class="new">${n[3]}</span>`:''}</a>`:'<div class="sep" role="separator"></div>').join('');
 const TITLES=Object.fromEntries(NAV.filter(Boolean).map(n=>[n[0],n[2]]));
 function menu(open){document.body.classList.toggle('menu',open);$('#scrim').hidden=!open;$('#menuBtn').setAttribute('aria-expanded',open);if(open)($('#tabs a.on')||$('#tabs a')).focus();else if(matchMedia('(max-width:900px)').matches)$('#menuBtn').focus()}
@@ -311,7 +346,7 @@ const FB_V='13.4.0';
 const FB_CFG={apiKey:"AIzaSyAGrRKfcBAvjn31FEwmRNH9lEuqWQdYkdY",authDomain:"budget-ad361.firebaseapp.com",projectId:"budget-ad361",storageBucket:"budget-ad361.firebasestorage.app",messagingSenderId:"342415085863",appId:"1:342415085863:web:4325cd252b6763ee241902"};
 let fb=null,fbUser=null,mode='';
 function applyDoc(v){v=JSON.parse(JSON.stringify(v||{}));const k=v._k;delete v._k;
-  if(k==='settings')Object.assign(S.settings,v);else if(k&&k.startsWith('m-'))S.months[k.slice(2)]={items:[],shifts:[],maaser:true,income:null,rent:null,...v};}
+  if(k==='settings')Object.assign(S.settings,v);else if(k==='agent-log')S.log={entries:v.entries||[],lastRun:v.lastRun||null};else if(k&&k.startsWith('m-'))S.months[k.slice(2)]={items:[],shifts:[],maaser:true,income:null,rent:null,...v};}
 const FB_ERR={'auth/unauthorized-domain':'הכתובת של האתר עוד לא מאושרת ב־Firebase. צריך להוסיף אותה ב־Authentication ← Settings ← Authorized domains.','auth/operation-not-allowed':'ההתחברות עם Google עוד לא הופעלה ב־Firebase (Authentication ← Sign-in method).','auth/network-request-failed':'אין חיבור לאינטרנט. נסי שוב.','permission-denied':'Firebase חסם את הגישה לנתונים. בדקי שהדבקת את חוקי האבטחה (Rules) ב־Firestore.'};
 function showLogin(err){
   ready=false;mode='';$('#acct').style.display='none';setStatus('לא מחוברת');setWho('אורחת');
@@ -334,7 +369,7 @@ async function startCloud(u){
   try{
     const col=F.collection(db,'users',u.uid,'budget');
     const snap=await F.getDocs(col);
-    S.settings={...DEF};S.months={};
+    S.settings={...DEF};S.months={};S.log=null;
     let migrate=false;
     if(snap.empty&&!snap.metadata.fromCache){loadLocal();migrate=true}else snap.forEach(d=>applyDoc(d.data()));
     store={save:(key,val)=>F.setDoc(F.doc(col,key),val),del:key=>F.deleteDoc(F.doc(col,key))};
@@ -561,13 +596,126 @@ function vYear(){
   ${anyImported?'':`<div class="empty" style="margin-top:20px">יש לך נתונים מהאקסל הישן? אפשר לייבא את ספטמבר–דצמבר (הכנסה, הוצאות קבועות ומשתנות) לשנה הזו. חודש שכבר יש בו נתונים לא יידרס.<br><button style="margin-top:10px" id="imp">${ic('download',16)} ייבוא ספט׳–דצמ׳ ${y} מהאקסל</button></div>`}
   </div></section>`;
 }
+const FREQ={week:'כל שבוע','2weeks':'כל שבועיים',month:'פעם בחודש',never:'אף פעם'};
+const okMail=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v||'');
+const mailTo=()=>S.settings.emailTo||(fbUser&&fbUser.email)||'';
 function vSettings(){
+  const st=S.settings,P=+st.maaserPct||0;
+  const recent=[0,1,2,3,4,5].map(i=>calc(shift(thisKey,-i))).filter(c=>c.has&&c.salary>0).slice(0,3);
+  const expM=recent.length?recent.reduce((t,c)=>t+c.salary*P/100,0)/recent.length:0,dg=+st.donGoal||0;
+  const tg=(key,on,lab)=>`<button class="tgl ${on?'on':''}" data-tset="${key}" role="switch" aria-checked="${!!on}" aria-label="${lab}"></button>`;
+  return `<section class="band"><div class="wrap">
+  <div class="top"><div><h2>הגדרות</h2><p class="mute" style="margin:0">כל שינוי נשמר מיד, ואפשר לבטל אותו מההודעה שמופיעה למטה.</p></div></div>
+  <div class="panel"><h3>סכומים קבועים</h3><div class="form">
+   <label>שכר דירה והוצאות קבועות לחודש (₪)<input data-set="rent" data-name="שכר דירה וקבועות" type="number" inputmode="decimal" min="0" value="${+st.rent||0}"></label>
+   <label>אחוז מעשר כספים<span><input data-set="maaserPct" data-name="אחוז מעשר" type="number" inputmode="decimal" min="0" max="100" value="${P}"><b>%</b></span><span class="small">חל על המשכורת בכל החודשים. כיבוי לחודש אחד עושים במתג שבמסך ״החודש״.</span></label>
+   <label>יעד חיסכון מההכנסה (לא חובה)<span><input data-set="saveGoal" data-name="יעד חיסכון" type="number" inputmode="decimal" min="0" max="100" value="${+st.saveGoal||''}" placeholder="למשל 15"><b>%</b></span></label>
+  </div></div>
+  <div class="sgrid">
+   <div class="panel"><h3 class="sh"><span class="ic">${ic('bell',20)}</span>תדירות תזכורות</h3>
+    <p class="small mute" style="margin:0">כל כמה זמן הסוכן יכול לפנות אלייך במייל.</p>
+    <div class="opt" role="group" aria-label="תדירות תזכורות">${Object.entries(FREQ).map(([k,n])=>`<button class="${(st.remindFreq||'2weeks')===k?'on':''}" data-opt="remindFreq" data-val="${k}" aria-pressed="${(st.remindFreq||'2weeks')===k}">${n}</button>`).join('')}</div>
+    <div class="sw2"><div><b>שקט בשבת וחג</b><div class="small mute">לא לשלוח מיילים מכניסת שבת עד צאתה</div></div>${tg('quietShabbat',st.quietShabbat!==false,'שקט בשבת וחג')}</div>
+    <div class="sw2"><div><b>שעת שליחה</b></div><select data-sset="sendHour" data-name="שעת שליחה" style="width:130px" aria-label="שעת שליחה">${['07:00','08:00','09:00','12:00','17:00','20:00'].map(h=>`<option ${(st.sendHour||'09:00')===h?'selected':''}>${h}</option>`).join('')}</select></div>
+   </div>
+   <div class="panel"><h3 class="sh"><span class="ic">${ic('heart',20)}</span>יעד תרומה חודשי</h3>
+    <p class="small mute" style="margin:0">התחייבות קבועה. הסוכן רק מזכיר מתי ואיך, ולא קושר אותה לקופת המחיה.</p>
+    <label class="bigin" style="margin-top:12px;max-width:260px"><span><input data-set="donGoal" data-name="יעד תרומה חודשי" type="number" inputmode="decimal" min="0" value="${dg||''}" placeholder="0" aria-label="יעד תרומה חודשי בשקלים"><b>₪</b></span></label>
+    <div class="calc" style="max-width:none"><div><span>מעשר צפוי לחודש (${P}%)</span><span class="num">${expM?ils(expM):'—'}</span></div><div><span>היעד שלך</span><span class="num">${ils(dg)}</span></div><div class="tot"><span>כמה מהמעשר זה</span><span>${expM&&dg?Math.round(dg/expM*100)+'%':'—'}</span></div></div>
+   </div>
+   <div class="panel"><h3 class="sh"><span class="ic">${ic('alert',20)}</span>התראה על חריגה</h3>
+    <p class="small mute" style="margin:0">רק לקופת המחיה: הודעה במסך ״החודש״ כשההוצאות מהקופה מגיעות לאחוז הזה ממה שנכנס אליה באותו חודש.</p>
+    <input type="range" min="50" max="130" step="10" data-set="alertPct" data-name="סף חריגה" value="${+st.alertPct||90}" aria-label="סף התראה באחוזים" style="margin-top:16px;padding:0;accent-color:var(--ink)">
+    <div class="ticks"><span>50%</span><span>70%</span><span>90%</span><span>110%</span><span>130%</span></div>
+    <p style="margin:14px 0 0">התראה ב־<b>${+st.alertPct||90}%</b> ממה שנכנס לקופה</p>
+   </div>
+   <div class="panel"><h3 class="sh"><span class="ic">${ic('mail',20)}</span>שליחת מיילים</h3>
+    <div class="sw2" style="border:0;padding-top:4px"><div><b>שליחה אוטומטית</b><div class="small mute">הסוכן שולח תזכורות לבד, וכל מייל שנשלח נרשם במסך <a href="#agent">סוכן תזכורות</a>. ההדלקה והכיבוי באחריותך.</div></div>${tg('emailAuto',st.emailAuto,'שליחה אוטומטית של מיילים')}</div>
+    <label style="margin-top:6px">כתובת מייל לתזכורות<input data-sset="emailTo" data-name="כתובת מייל" type="email" dir="ltr" style="text-align:right" value="${esc(mailTo())}" placeholder="name@example.com"></label>
+    ${st.emailAuto?`<div class="note ok" style="margin-top:12px">${ic('check')}<span>פעיל: ${FREQ[st.remindFreq||'2weeks']}, בשעה ${esc(st.sendHour||'09:00')}. <button class="ghost danger" data-stop style="min-height:34px;margin-top:6px">${ic('pause',15)} לעצור עכשיו</button></span></div>`:''}
+   </div>
+  </div>
+  <p class="small mute" style="margin:20px 0 0">${mode==='fb'?'הנתונים נשמרים בחשבון ה־Google שלך ('+esc(fbUser&&fbUser.email||'')+') ורק את רואה אותם, מכל מכשיר שתתחברי ממנו.':store?'הנתונים נשמרים בחשבון ה־Claude שלך ורק את רואה אותם.':'הנתונים נשמרים בדפדפן הזה בלבד.'}</p>
+  </div></section>`;
+}
+function emailToggle(){
   const st=S.settings;
-  return `<section class="band"><div class="wrap"><div class="top"><div><h2>הגדרות</h2><p class="mute" style="margin:0">הסכומים האלה חוזרים כל חודש. אפשר לשנות כל חודש בנפרד במסך ״החודש״.</p></div></div>
-  <div class="panel"><div class="form">
-   <label>שכר דירה והוצאות קבועות לחודש (₪)<input data-set="rent" type="number" inputmode="decimal" value="${st.rent}"></label>
-   <label>מעשר כספים (% מההכנסה)<input data-set="maaserPct" type="number" inputmode="decimal" value="${st.maaserPct}"></label>
-  </div><p class="small mute" style="margin:20px 0 0">${mode==='fb'?'הנתונים נשמרים בחשבון ה־Google שלך ('+esc(fbUser&&fbUser.email||'')+') ורק את רואה אותם, מכל מכשיר שתתחברי ממנו.':store?'הנתונים נשמרים בחשבון ה־Claude שלך ורק את רואה אותם.':'הנתונים נשמרים בדפדפן הזה בלבד.'}</p></div></div></section>`;
+  if(st.emailAuto){stopMail();return}
+  const to=mailTo();
+  if(!okMail(to)){toast('קודם רשמי כתובת מייל תקינה');const i=$('[data-sset=emailTo]');i&&i.focus();return}
+  ask({icon:'mail',warn:1,t:'להפעיל שליחה אוטומטית של מיילים?',p:'הסוכן ישלח לך תזכורות על התרומות בלי לשאול לפני כל מייל. מייל שנשלח אי אפשר להחזיר, אבל כל מייל נרשם במסך ״סוכן תזכורות״ ותמיד אפשר לעצור.',
+    s:[['לאן',to],['כל כמה זמן',FREQ[st.remindFreq||'2weeks']],['באיזו שעה',st.sendHour||'09:00']],ok:'כן, להפעיל',no:'לא עכשיו',
+    fn:()=>{editSet(s=>{s.emailAuto=true;s.emailTo=to;s.emailOnAt=new Date().toISOString()});toast('השליחה האוטומטית הופעלה')}});
+}
+function stopMail(){editSet(s=>{s.emailAuto=false;s.emailOffAt=new Date().toISOString()});toast('השליחה האוטומטית נעצרה. שום מייל לא יישלח.',()=>editSet(s=>s.emailAuto=true))}
+
+/* The reminder the agent would send now. Only ma'aser and donations are checked — never the living fund. */
+function nextMail(){
+  const D=donSum(),y=+D.y,days=Math.max(0,Math.round((new Date(y,11,31)-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/864e5));
+  const leftY=Math.max(0,D.owedY-D.givenY),share=D.owedY?Math.min(1,D.givenY/D.owedY):0;
+  const type=!D.owedY?'none':leftY<=0?'thanks':days<21?'end':'gentle';
+  const first=((fbUser&&fbUser.displayName)||'').split(' ')[0];
+  const places=[...new Set(D.all.filter(i=>(i.date||'').startsWith(D.y)).map(i=>(i.note||'').trim()).filter(Boolean))].slice(0,2);
+  const subj={end:`${days} ימים לסוף השנה: נשארו ${ils(leftY)} מהמעשר`,gentle:`תזכורת עדינה: נשארו ${ils(leftY)} מהמעשר של ${y}`,thanks:`כל המעשר של ${y} נתרם. תודה!`,none:''}[type];
+  return{D,y,days,leftY,share,type,first,places,subj};
+}
+function vAgent(){
+  const st=S.settings,N=nextMail(),L=(S.log&&S.log.entries)||[],on=!!st.emailAuto;
+  const T=[['gentle','תזכורת עדינה','כשנשארו 21 ימים או יותר וחסר סכום'],['end','תזכורת לקראת סוף השנה','פחות מ־21 ימים וחסר סכום'],['thanks','מייל תודה','כשכל המעשר של השנה נתרם']];
+  const fmt=t=>{try{return new Date(t).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
+  return `<section class="band"><div class="wrap">
+  <div class="top"><div><div class="mute small">סוכן</div><h2>סוכן תזכורות לתרומות</h2></div><div class="chips"><span class="pill ${on?'mint':''}">${ic(on?'check':'pause',14)} ${on?'שליחה אוטומטית פעילה':'שליחה אוטומטית כבויה'}</span>${on?`<button class="ghost danger" data-stop>${ic('pause',16)} לעצור את השליחה</button>`:`<button data-tset="emailAuto">${ic('play',16)} להפעיל שליחה אוטומטית</button>`}</div></div>
+  ${S.log&&S.log.lastRun?`<p class="small mute" style="margin:-8px 0 16px">בדיקה אחרונה של הסוכן: ${esc(fmt(S.log.lastRun))}</p>`:`<div class="note" style="margin-bottom:14px">${ic('info')}<span>הסוכן עצמו עוד בהכנה ועדיין לא שולח מיילים. ההגדרות כאן כבר נשמרות, והוא יפעל לפיהן כשיחובר. מה שרואים למטה הוא מה שהוא היה שולח היום.</span></div>`}
+  <div class="g2" style="margin-top:0">
+   <div class="panel"><h3>מה הסוכן בודק</h3>
+    <p class="small mute" style="margin:0">התרומה היא התחייבות שקבעת לעצמך, אז השאלה היא לא אם לתרום, אלא איך ומתי להזכיר.</p>
+    <div class="calc" style="max-width:none"><div><span>מעשר שהופרש ב־${N.y}</span><span class="num">${ils(N.D.owedY)}</span></div><div><span>כבר נתרם ב־${N.y}</span><span class="num">${ils(N.D.givenY)}</span></div><div><span>חסר</span><b class="num">${ils(N.leftY)}${N.D.owedY?' ('+Math.round((1-N.share)*100)+'%)':''}</b></div><div><span>ימים עד סוף השנה</span><b>${N.days}</b></div></div>
+    <div class="calc" style="max-width:none"><div><b>איזה סוג תזכורת</b><span></span></div>${T.map(([k,n,w])=>`<div class="opt2 ${N.type===k?'sel':''}"><span>${N.type===k?ic('check',15)+' ':''}${n}</span><span class="small">${w}</span></div>`).join('')}</div>
+    <div class="note" style="margin-top:14px">${ic('lock')}<span><b>הסוכן לא בודק את קופת המחיה.</b> היא מעטפה נפרדת, ומה שקורה בה לא משנה את התרומה.</span></div>
+   </div>
+   <div class="panel"><div class="phead"><h3>המייל הבא</h3><span class="pill">תצוגה מקדימה</span></div>
+    ${N.type==='none'?'<div class="empty">עוד אין מעשר השנה, אז אין על מה להזכיר. המעשר מחושב לבד מההכנסות במסך ״החודש״.</div>':`<div class="mail">
+     <div class="mrow"><span class="mute">אל:</span><span dir="ltr" style="text-align:right">${esc(mailTo()||'— (אין כתובת בהגדרות)')}</span></div>
+     <div class="mrow"><span class="mute">נושא:</span><b>${esc(N.subj)}</b></div>
+     <div class="mbody"><p style="margin-top:0">היי${N.first?' '+esc(N.first):''},</p>
+      ${N.type==='thanks'?`<p>השנה הפרשת <b>${ils(N.D.owedY)}</b> למעשר, וכבר תרמת את כולו. כל הכבוד!</p>`:`<p>השנה הפרשת <b>${ils(N.D.owedY)}</b> למעשר, וכבר תרמת <b>${ils(N.D.givenY)}</b>.</p>
+      <div class="meter" style="height:10px;max-width:320px"><i style="width:${Math.round(N.share*100)}%;background:var(--ink)"></i></div>
+      <p>נשארו <b>${ils(N.leftY)}</b> לתרום, ועוד ${N.days} ימים עד סוף השנה.${N.places.length?' בפעם האחרונה תרמת ל'+N.places.map(esc).join(' ול')+'.':''} אפשר לרשום את התרומה באתר בעמוד ״תרומות״.</p>`}
+      <p style="margin-bottom:0">שיהיה שבוע טוב,<br>הסוכן של כיס מסודר</p></div></div>
+    <p class="small mute" style="margin:12px 0 0">${on?`יישלח אוטומטית ${FREQ[st.remindFreq||'2weeks']}, בשעה ${esc(st.sendHour||'09:00')}${st.quietShabbat!==false?', לא בשבת ובחג':''}.`:'השליחה האוטומטית כבויה, אז שום מייל לא יישלח.'} <a href="#settings">לשנות הגדרות</a></p>`}
+   </div>
+  </div>
+  <h3 style="margin:28px 0 12px">מה הסוכן עשה</h3>
+  ${L.length?`<div class="log">${[...L].sort((a,b)=>(b.at||'').localeCompare(a.at||'')).map(e=>`<div class="li2"><span class="ic3">${ic(e.status==='sent'?'mail':e.status==='stopped'?'pause':'info',20)}</span><div><b>${esc(e.subject||'תזכורת')}</b> <span class="small mute">· ${esc(fmt(e.at))}</span><div class="why2">${e.to?'אל '+esc(e.to)+'. ':''}${esc(e.why||'')}</div></div><span class="pill ${e.status==='sent'?'mint':''}">${{sent:'נשלח',stopped:'נעצר',skipped:'דולג'}[e.status]||esc(e.status||'')}</span></div>`).join('')}</div>`
+   :'<div class="empty">עוד לא נשלח שום מייל. כל מייל שהסוכן ישלח יופיע כאן עם התאריך, למי נשלח ולמה.</div>'}
+  </div></section>`;
+}
+function vAdvisor(){
+  const c=calc(cur),mn=label(cur).split(' ')[0],P=+S.settings.maaserPct||0;
+  const E=[['שכר דירה וקבועות',c.rent,'var(--rent)','קבוע','הוצאה קבועה שמשתנה רק כשמחליפים חוזה.'],
+   ['מעשר כספים',c.maaser,'var(--maaser)','התחייבות קבועה',`${P}% שבחרת. היועץ לא משנה אותו ולא קושר אותו לקופת המחיה.`],
+   ['קופת המחיה',c.livAll,'var(--living)','מעטפה חודשית','הסכום שהעברת לקופה להוצאות היומיומיות.'],
+   ['הוצאות משתנות',c.vari,'var(--var)','לא מתוכנן','הפתעות שקרו החודש. לא מתכננים אותן מראש ולא מקצצים בהן, רק מסכמים בסוף החודש.'],
+   ['חיסכון ויעדים',Math.max(0,c.save),'var(--save)','מה שנשאר','הולך ליעדי החיסכון לפי הסדר.']];
+  const base=Math.max(c.inc,c.exp)||1;
+  return `<section class="band"><div class="wrap">
+  <div class="top"><div><div class="mute small">יועץ</div><h2>היועץ התקציבי שלי</h2></div><span class="pill warn">${ic('clock',14)} בקרוב</span></div>
+  <div class="cwrap">
+   <div class="panel"><div class="phead"><h3>לאן הולך כל שקל ב${mn}</h3><span class="small mute">נכנס ${ils(c.inc)}</span></div>
+    <div class="stackbar" role="img" aria-label="חלוקת ההכנסה">${E.map(e=>e[1]>0?`<i style="width:${e[1]/base*100}%;background:${e[2]}"></i>`:'').join('')}</div>
+    <div>${E.map(e=>`<div class="er"><span class="sw" style="background:${e[2]};margin-top:5px"></span><div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>${e[0]}</b><span class="pill">${e[3]==='התחייבות קבועה'?ic('lock',13)+' ':''}${e[3]}</span></div><div class="small mute">${e[4]}</div></div><span class="num" style="text-align:left"><b>${ils(e[1])}</b><div class="small mute">${c.inc?Math.round(e[1]/c.inc*100)+'%':''}</div></span></div>`).join('')}</div>
+    <div class="note" style="margin-top:16px">${ic('bulb')}<span><b>מה היועץ יעשה כשיחובר:</b> יענה על שאלות על התקציב שלך, ישווה בין חודשים ויציע שינויים רק בחלקים שמתכננים מראש (קופת המחיה והחיסכון). הוא לא יגע במעשר, ולא יציע לקצץ בהוצאות המשתנות. כל הצעה תחכה לאישור שלך, ואפשר יהיה לבטל אותה.</span></div>
+   </div>
+   <aside class="chat panel" aria-label="צ׳אט עם היועץ">
+    <div class="chead"><span class="ava">${ic('bot',22)}</span><div><b>יועץ התקציב</b><div class="small mute">עוד לא מחובר</div></div></div>
+    <div class="msgs"><div class="b bot">היי! הצ׳אט עם היועץ עוד בבנייה. כשהוא יחובר, אפשר יהיה לשאול כאן שאלות על התקציב שלך, והוא יענה לפי הנתונים שלך בלבד.</div></div>
+    <div class="chips" style="padding:12px 0 0">${['השווה לחודש שעבר','מה קורה בקופת המחיה?','כמה נשאר לתרום?'].map(t=>`<button class="chip" disabled>${t}</button>`).join('')}</div>
+    <div class="inp"><input placeholder="הצ׳אט ייפתח בקרוב" disabled aria-label="שאלה ליועץ"><button disabled>${ic('send',16)} שליחה</button></div>
+   </aside>
+  </div>
+  <h3 style="margin:28px 0 12px">מה היועץ עשה</h3>
+  <div class="empty">היועץ עוד לא עשה שום דבר. כשהוא יציע או ישנה משהו, זה יופיע כאן עם הסבר ועם כפתור ״להחזיר כמו שהיה״.</div>
+  </div></section>`;
 }
 
 function vDonate(){
@@ -610,14 +758,15 @@ function vDonate(){
   </div></section>`;
 }
 
-const VIEWS={month:vMonth,wallet:vWallet,goals:vGoals,donate:vDonate,year:vYear,settings:vSettings};
+const VIEWS={month:vMonth,wallet:vWallet,goals:vGoals,donate:vDonate,year:vYear,advisor:vAdvisor,agent:vAgent,settings:vSettings};
 function route(){const h=location.hash.slice(1);return VIEWS[h]?h:'month'}
 function render(){
-  const r=route(),monthly=r==='month'||r==='year';
+  const r=route(),monthly=r==='month'||r==='year'||r==='advisor';
   $('#mnav').style.display=monthly?'':'none';
   $('#mlabel').textContent=r==='year'?cur.slice(0,4):label(cur);
   $('#mtitle').textContent=(TITLES[r]||'')+(monthly?' · '+(r==='year'?cur.slice(0,4):label(cur)):'');
   document.querySelectorAll('#tabs a').forEach(a=>{const on=a.dataset.v===r;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+  $('#fab').hidden=r==='advisor'||!ready;
   if(!ready)return;
   const f=document.activeElement&&document.activeElement.id;
   $('#view').innerHTML=VIEWS[r]();
@@ -732,6 +881,7 @@ document.addEventListener('change',e=>{
     toast('היעד עודכן',()=>editGoal(gid,g=>Object.assign(g,old)))}
   else if(t.dataset.cati!=null){const i=+t.dataset.cati,old=S.settings.cats[i],nw=t.value.trim();if(!nw||nw===old||S.settings.cats.includes(nw)){t.value=old;return}catOpen=true;
     renameCat(old,nw);toast('שם הקטגוריה שונה ל'+nw,()=>{catOpen=true;renameCat(nw,old)})}
+  else if(t.dataset.sset){const k=t.dataset.sset,v=t.value.trim();if(k==='emailTo'&&v&&!okMail(v)){toast('כתובת המייל לא נראית תקינה');t.value=S.settings.emailTo||'';return}setSetting(k,v,t.dataset.name||'ההגדרה')}
   else if(t.dataset.set){const k=t.dataset.set;setSetting(k,num(t.value)||0,t.dataset.name||'ההגדרה')}
 });
 document.addEventListener('focusout',e=>{if(e.target.id==='penIn')setTimeout(()=>{if(penEdit){penEdit=null;render()}},0)});
@@ -768,6 +918,9 @@ document.addEventListener('click',e=>{
   else if(b.dataset.vedit){const f=findItem(b.dataset.vedit);if(f)varDlg(f.i)}
   else if(b.dataset.pen){penEdit=b.dataset.pen;render();const i=$('#penIn');if(i){i.focus();i.select()}}
   else if(b.id==='maaserTgl')maaserToggle();
+  else if(b.dataset.opt){setSetting(b.dataset.opt,b.dataset.val,'תדירות תזכורות',v=>FREQ[v]||v)}
+  else if(b.dataset.tset){const k=b.dataset.tset;if(k==='emailAuto')emailToggle();else{const on=!(S.settings[k]!==false);setSetting(k,on,'שקט בשבת וחג',v=>v?'מופעל':'כבוי')}}
+  else if(b.hasAttribute('data-stop'))stopMail();
   else if(b.dataset.del){closeDlg();const f=findItem(b.dataset.del);if(!f)return;const{k,i:old}=f;if(editing===old.id)editing=null;editMonth(k,m=>m.items=m.items.filter(i=>i.id!==old.id));toast('נמחק',()=>editMonth(k,m=>m.items.push(old)))}
   else if(b.dataset.edit){editing=b.dataset.edit;render();const fm=document.querySelector('#addOut,#addIn,#addDon');if(fm){fm.scrollIntoView({block:'center'});const a=fm.querySelector('input[type=number]');a&&a.focus()}}
   else if(b.id==='cancelEd'){editing=null;render()}
