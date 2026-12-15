@@ -25,8 +25,13 @@
   - חדשה: `split: {maaser, save, living}` באחוזים, סכום 100. המעשר והחלק לקופה נלקחים בדיוק כפי שנבחרו, גם אם מתג המעשר כבוי. החלק לקופה נכנס ליתרת קופת המחיה.
   - ישנה: `maaser: true/false` בלי `split`. מעשר באחוז מההגדרות, רק אם מתג המעשר של החודש דלוק. **חייבים להמשיך לקרוא את זה.**
 - `goals` הוא מערך של `{id, name, target, paid}`. החיסכון ממלא את היעדים לפי הסדר.
-- מסמך `agent-log` (נכתב על ידי הסוכן, האתר רק קורא): `{entries: [{id, at, to, subject, status: 'sent'|'stopped'|'skipped', why}], lastRun}`.
-  הסוכן חייב לבדוק `settings.emailAuto === true` לפני כל שליחה, ולרשום כל שליחה ב־`entries`.
+- מסמך `agent-log` (נכתב על ידי הסוכן, האתר רק קורא): `{entries: [{id, at, route, to, subject, status: 'sent'|'stopped'|'skipped', why, considered: [{route, reason}]}], lastRun}`.
+  `route` הוא `gentle`/`end`/`thanks`/`none`. נשמרות 50 הרשומות האחרונות.
+
+## סוכן התזכורות
+- הקוד בתיקייה `agent/`, הכללים ומעקות הבטיחות ב־`agent/CLAUDE.md`, ואיך מחליטים בסקיל `.claude/skills/donation-reminder/SKILL.md`.
+- בכל ריצה של הסוכן קוראים קודם את `agent/CLAUDE.md`.
+- שינוי בתיקייה `agent/` או `.claude/` לא מפרסם את האתר מחדש.
 
 ## עיצוב
 - בהיר: רקע `#fafafa`, כרטיסים לבנים, טקסט כהה. ירוק/מנטה רק להדגשה. בלי בלוק מנטה גדול.
