@@ -12,16 +12,20 @@ import { getAuth } from 'firebase-admin/auth';
 //   FIREBASE_SA_KEY = the JSON, plain, wrapped in quotes, or base64
 export function keyFromEnv(env = process.env) {
   const unq = v => String(v || '').trim().replace(/^(['"])([\s\S]*)\1$/, '$2');
-  if (env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY)
-    return { projectId: 'budget-ad361', clientEmail: unq(env.FIREBASE_CLIENT_EMAIL), privateKey: unq(env.FIREBASE_PRIVATE_KEY).replace(/\\n/g, '\n') };
-  let raw = unq(env.FIREBASE_SA_KEY);
-  if (!raw) return null;
-  // Only the private_key line was pasted: use the agent's service account (reminder-agent).
-  if (raw.includes('PRIVATE KEY') && !raw.startsWith('{'))
-    return { projectId: 'budget-ad361', clientEmail: unq(env.FIREBASE_CLIENT_EMAIL) || 'reminder-agent@budget-ad361.iam.gserviceaccount.com', privateKey: raw.replace(/\\n/g, '\n') };
-  if (!raw.startsWith('{')) raw = Buffer.from(raw, 'base64').toString('utf8');
-  const k = JSON.parse(raw.replace(/\r?\n/g, ' '));
-  return { projectId: k.project_id, clientEmail: k.client_email, privateKey: String(k.private_key).replace(/\\n/g, '\n') };
+  const DEFAULT_EMAIL = 'reminder-agent@budget-ad361.iam.gserviceaccount.com';
+  // Find the PEM key anywhere in a value: a bare key, a quoted key, a pasted `"private_key": "..."` line, or a whole JSON.
+  const pem = v => {
+    const t = String(v || '').replace(/\\n/g, '\n');
+    const m = t.match(/-----BEGIN PRIVATE KEY-----[\s\S]*?-----END PRIVATE KEY-----/);
+    return m ? m[0].replace(/\r/g, '') + '\n' : null;
+  };
+  const emailIn = v => (String(v || '').match(/[\w.+-]+@[\w-]+\.iam\.gserviceaccount\.com/) || [])[0];
+  let sa = unq(env.FIREBASE_SA_KEY);
+  if (sa && !sa.includes('PRIVATE KEY') && !sa.startsWith('{')) { try { sa = Buffer.from(sa, 'base64').toString('utf8'); } catch {} }
+  const privateKey = pem(env.FIREBASE_PRIVATE_KEY) || pem(sa);
+  if (!privateKey) return null;
+  const clientEmail = emailIn(env.FIREBASE_CLIENT_EMAIL) || emailIn(sa) || DEFAULT_EMAIL;
+  return { projectId: 'budget-ad361', clientEmail, privateKey };
 }
 
 export function connect() {
