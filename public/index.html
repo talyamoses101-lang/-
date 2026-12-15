@@ -300,7 +300,7 @@ bulb:'<path d="M9 18h6M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.6
 clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'};
 const ic=(n,s=18)=>`<svg class="li" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IP[n]||''}</svg>`;
 document.querySelectorAll('[data-ic]').forEach(e=>e.insertAdjacentHTML('afterbegin',ic(e.dataset.ic,e.tagName==='BUTTON'?20:16)));
-const NAV=[['month','cal','החודש'],['wallet','wallet','קופת המחיה'],['goals','target','יעדי חיסכון'],['donate','heart','תרומות'],['year','chart','סיכום שנתי'],0,['advisor','chat','יועץ','בקרוב'],['agent','mail','סוכן תזכורות','בקרוב'],['settings','sliders','הגדרות']];
+const NAV=[['month','cal','החודש'],['wallet','wallet','קופת המחיה'],['goals','target','יעדי חיסכון'],['donate','heart','תרומות'],['year','chart','סיכום שנתי'],0,['advisor','chat','יועץ','בקרוב'],['agent','mail','סוכן תזכורות'],['settings','sliders','הגדרות']];
 $('#tabs').innerHTML=NAV.map(n=>n?`<a href="#${n[0]}" data-v="${n[0]}"><span class="ei">${ic(n[1],20)}</span>${n[2]}${n[3]?`<span class="new">${n[3]}</span>`:''}</a>`:'<div class="sep" role="separator"></div>').join('');
 const TITLES=Object.fromEntries(NAV.filter(Boolean).map(n=>[n[0],n[2]]));
 function menu(open){document.body.classList.toggle('menu',open);$('#scrim').hidden=!open;$('#menuBtn').setAttribute('aria-expanded',open);if(open)($('#tabs a.on')||$('#tabs a')).focus();else if(matchMedia('(max-width:900px)').matches)$('#menuBtn').focus()}
@@ -661,11 +661,12 @@ function nextMail(){
 }
 function vAgent(){
   const st=S.settings,N=nextMail(),L=(S.log&&S.log.entries)||[],on=!!st.emailAuto;
-  const T=[['gentle','תזכורת עדינה','כשנשארו 21 ימים או יותר וחסר סכום'],['end','תזכורת לקראת סוף השנה','פחות מ־21 ימים וחסר סכום'],['thanks','מייל תודה','כשכל המעשר של השנה נתרם']];
+  const T=[['gentle','תזכורת עדינה','כשנשארו 21 ימים או יותר וחסר סכום'],['end','תזכורת לקראת סוף השנה','פחות מ־21 ימים וחסר סכום'],['thanks','מייל תודה','כשכל המעשר של השנה נתרם'],['none','לא לשלוח','כשאין מה להזכיר, כשמייל נשלח לאחרונה או כשהשליחה כבויה']];
+  const RT={gentle:'תזכורת עדינה',end:'תזכורת לקראת סוף השנה',thanks:'מייל תודה',none:'לא לשלוח'};
   const fmt=t=>{try{return new Date(t).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
   return `<section class="band"><div class="wrap">
   <div class="top"><div><div class="mute small">סוכן</div><h2>סוכן תזכורות לתרומות</h2></div><div class="chips"><span class="pill ${on?'mint':''}">${ic(on?'check':'pause',14)} ${on?'שליחה אוטומטית פעילה':'שליחה אוטומטית כבויה'}</span>${on?`<button class="ghost danger" data-stop>${ic('pause',16)} לעצור את השליחה</button>`:`<button data-tset="emailAuto">${ic('play',16)} להפעיל שליחה אוטומטית</button>`}</div></div>
-  ${S.log&&S.log.lastRun?`<p class="small mute" style="margin:-8px 0 16px">בדיקה אחרונה של הסוכן: ${esc(fmt(S.log.lastRun))}</p>`:`<div class="note" style="margin-bottom:14px">${ic('info')}<span>הסוכן עצמו עוד בהכנה ועדיין לא שולח מיילים. ההגדרות כאן כבר נשמרות, והוא יפעל לפיהן כשיחובר. מה שרואים למטה הוא מה שהוא היה שולח היום.</span></div>`}
+  ${S.log&&S.log.lastRun?`<p class="small mute" style="margin:-8px 0 16px">בדיקה אחרונה של הסוכן: ${esc(fmt(S.log.lastRun))}</p>`:`<div class="note" style="margin-bottom:14px">${ic('info')}<span>הסוכן עוד לא רץ בחשבון הזה. הוא בודק פעם ביום, לפי ההגדרות שלך, ומה שרואים למטה הוא מה שהוא היה שולח היום.</span></div>`}
   <div class="g2" style="margin-top:0">
    <div class="panel"><h3>מה הסוכן בודק</h3>
     <p class="small mute" style="margin:0">התרומה היא התחייבות שקבעת לעצמך, אז השאלה היא לא אם לתרום, אלא איך ומתי להזכיר.</p>
@@ -686,8 +687,8 @@ function vAgent(){
    </div>
   </div>
   <h3 style="margin:28px 0 12px">מה הסוכן עשה</h3>
-  ${L.length?`<div class="log">${[...L].sort((a,b)=>(b.at||'').localeCompare(a.at||'')).map(e=>`<div class="li2"><span class="ic3">${ic(e.status==='sent'?'mail':e.status==='stopped'?'pause':'info',20)}</span><div><b>${esc(e.subject||'תזכורת')}</b> <span class="small mute">· ${esc(fmt(e.at))}</span><div class="why2">${e.to?'אל '+esc(e.to)+'. ':''}${esc(e.why||'')}</div></div><span class="pill ${e.status==='sent'?'mint':''}">${{sent:'נשלח',stopped:'נעצר',skipped:'דולג'}[e.status]||esc(e.status||'')}</span></div>`).join('')}</div>`
-   :'<div class="empty">עוד לא נשלח שום מייל. כל מייל שהסוכן ישלח יופיע כאן עם התאריך, למי נשלח ולמה.</div>'}
+  ${L.length?`<div class="log">${[...L].sort((a,b)=>(b.at||'').localeCompare(a.at||'')).map(e=>`<div class="li2"><span class="ic3">${ic(e.status==='sent'?'mail':e.status==='stopped'?'pause':'info',20)}</span><div><b>${esc(e.subject||'תזכורת')}</b> <span class="small mute">· ${esc(fmt(e.at))}</span><div class="why2">${e.route&&RT[e.route]?'<b>'+RT[e.route]+'.</b> ':''}${e.to?'אל '+esc(e.to)+'. ':''}${esc(e.why||'')}</div>${(e.considered||[]).length?`<details class="small mute" style="margin-top:4px"><summary>מה עוד נשקל</summary>${e.considered.map(c=>`<div>${RT[c.route]||esc(c.route||'')}: ${esc(c.reason||'')}</div>`).join('')}</details>`:''}</div><span class="pill ${e.status==='sent'?'mint':''}">${{sent:'נשלח',stopped:'נעצר',skipped:'דולג'}[e.status]||esc(e.status||'')}</span></div>`).join('')}</div>`
+   :'<div class="empty">הסוכן עוד לא רץ. כל בדיקה שלו תופיע כאן: מה החליט, למה, ואם נשלח מייל.</div>'}
   </div></section>`;
 }
 function vAdvisor(){
