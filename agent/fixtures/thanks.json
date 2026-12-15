@@ -1,0 +1,10 @@
+{
+  "note": "Synthetic data. All of this year's ma'aser was given.",
+  "now": "2026-12-15T07:00:00Z",
+  "account": { "email": "kis.test.student@gmail.com" },
+  "docs": {
+    "settings": { "maaserPct": 10, "remindFreq": "month", "emailAuto": true, "emailTo": "kis.test.student@gmail.com" },
+    "months": { "2026-12": { "income": 5000, "maaser": true, "items": [ { "kind": "donation", "amt": 500, "note": "ארגון לדוגמה", "date": "2026-12-10" } ] } },
+    "log": { "entries": [] }
+  }
+}

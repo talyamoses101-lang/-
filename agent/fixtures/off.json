@@ -1,0 +1,10 @@
+{
+  "note": "Synthetic data. Auto-send is off (the stop button was pressed).",
+  "now": "2026-11-10T07:00:00Z",
+  "account": { "email": "kis.test.student@gmail.com" },
+  "docs": {
+    "settings": { "maaserPct": 10, "remindFreq": "2weeks", "emailAuto": false, "emailTo": "kis.test.student@gmail.com" },
+    "months": { "2026-11": { "income": 6000, "maaser": true, "items": [] } },
+    "log": { "entries": [] }
+  }
+}

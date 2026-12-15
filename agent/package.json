@@ -1,0 +1,8 @@
+{
+  "name": "kis-mesudar-agent",
+  "private": true,
+  "type": "module",
+  "description": "Donation reminder agent for כיס מסודר. Run by a scheduled Claude Code task.",
+  "scripts": { "test": "node --test" },
+  "dependencies": { "firebase-admin": "^13.0.0" }
+}
