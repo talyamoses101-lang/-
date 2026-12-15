@@ -70,6 +70,14 @@ cat > /tmp/decision.json <<'JSON'
 JSON
 node agent/record.mjs log --file /tmp/decision.json
 ```
+אחרי הרישום, שומרים את קובץ הזיכרון בענף הראשי, כדי שכל הריצות יהיו בקובץ אחד (שינוי בתיקייה `agent/` לא מפרסם את האתר):
+```bash
+git checkout main && git pull --rebase origin main
+git add agent/memory/decisions.md && git commit -m "יומן הסוכן: <תאריך>, <מה הוחלט>"
+git push origin main
+```
+מוסיפים רק את הקובץ הזה, בלי שום קובץ אחר. אם הדחיפה נכשלת, כותבים את זה בסיכום וממשיכים: היומן ב־Firestore הוא הזיכרון שהכלי `history` קורא.
+
 `route` הוא רק תווית לאתר: `gentle` תזכורת רגילה, `end` תזכורת לקראת סוף התקופה, `thanks` תודה, `none` לא נשלח.
 ב־`considered` כתוב כל אפשרות אחרת ששקלת ולמה דחית אותה.
 
