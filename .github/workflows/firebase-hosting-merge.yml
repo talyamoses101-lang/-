@@ -3,6 +3,8 @@ name: Deploy to Firebase Hosting
 on:
   push:
     branches: [main]
+    # The reminder agent's files are not part of the site.
+    paths-ignore: ['agent/**', '.claude/**']
   workflow_dispatch:
 jobs:
   deploy:

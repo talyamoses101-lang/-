@@ -1,0 +1,9 @@
+# Secrets: the Firebase service-account key never goes into git
+*service-account*.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+*.key.json
+.env
+.env.*
+
+node_modules/
