@@ -521,7 +521,7 @@ function vMonth(){
   const prevLiv=month(pk).livIn;
   return `<section class="band"><div class="wrap">
   <div class="top"><div><div class="mute small">סקירה חודשית</div><h2>${label(cur)}</h2></div>
-   <div class="chips"><span class="st">${ic(mode==='fb'?'cloud':'info',16)} ${mode==='fb'?'נשמר אוטומטית בחשבון':'נשמר בדפדפן הזה'}</span>${mode==='fb'?`<span class="st">${ic('shield',16)} רק את רואה את הנתונים</span>`:''}<button data-xopen>${ic('plus',16)} הכנסה חד־פעמית</button></div></div>
+   <div class="chips"><span class="st">${ic(mode==='fb'?'cloud':'info',16)} ${mode==='fb'?'נשמר אוטומטית בחשבון':'נשמר בדפדפן הזה'}</span>${mode==='fb'?`<span class="st">${ic('shield',16)} רק את רואה את הנתונים</span>`:''}</div></div>
   <div class="g4">
    <div class="k main"><div class="l">נשאר לחיסכון</div><div class="v num ${c.save<0?'bad':''}">${ils(c.save)}</div>
     ${c.inc?(goal?`<div class="meter" style="height:8px;margin:10px 0 6px" role="img" aria-label="${Math.round(sp*100)}% מתוך יעד של ${goal}%"><i style="width:${Math.max(0,Math.min(100,sp*100/goal*100))}%"></i></div><div class="small mute">${Math.round(sp*100)}% מההכנסה · היעד שלך ${goal}% (${ils(c.inc*goal/100)})</div>`:`<div class="small mute">${Math.round(sp*100)}% מההכנסה · הולך ליעדי החיסכון</div>`):'<div class="small mute">מתחילים ברישום ההכנסה למטה</div>'}</div>
