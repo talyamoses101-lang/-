@@ -1,5 +1,5 @@
 // Firebase Admin connection. The service-account key is NEVER in git:
-//   FIREBASE_SA_KEY = the key JSON itself (cloud secret), or
+//   environment variables (see keyFromEnv below), or
 //   GOOGLE_APPLICATION_CREDENTIALS = path to the key file outside the repo.
 // Which user: BUDGET_UID (preferred: needs only the "Cloud Datastore User" role),
 // or BUDGET_EMAIL (also needs read access to Firebase Auth).
@@ -7,9 +7,23 @@ import { initializeApp, cert, applicationDefault } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 
+// Accepts the key in any of these forms (settings screens often refuse multi-line values):
+//   FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY  (two one-line values copied from the JSON file)
+//   FIREBASE_SA_KEY = the JSON, plain, wrapped in quotes, or base64
+export function keyFromEnv(env = process.env) {
+  const unq = v => String(v || '').trim().replace(/^(['"])([\s\S]*)\1$/, '$2');
+  if (env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY)
+    return { projectId: 'budget-ad361', clientEmail: unq(env.FIREBASE_CLIENT_EMAIL), privateKey: unq(env.FIREBASE_PRIVATE_KEY).replace(/\\n/g, '\n') };
+  let raw = unq(env.FIREBASE_SA_KEY);
+  if (!raw) return null;
+  if (!raw.startsWith('{')) raw = Buffer.from(raw, 'base64').toString('utf8');
+  const k = JSON.parse(raw.replace(/\r?\n/g, ' '));
+  return { projectId: k.project_id, clientEmail: k.client_email, privateKey: String(k.private_key).replace(/\\n/g, '\n') };
+}
+
 export function connect() {
-  const raw = process.env.FIREBASE_SA_KEY;
-  initializeApp({ credential: raw ? cert(JSON.parse(raw)) : applicationDefault(), projectId: 'budget-ad361' });
+  const k = keyFromEnv();
+  initializeApp({ credential: k ? cert(k) : applicationDefault(), projectId: 'budget-ad361' });
   return { db: getFirestore(), auth: getAuth() };
 }
 
