@@ -661,7 +661,7 @@ function nextMail(){
 }
 function vAgent(){
   const st=S.settings,N=nextMail(),L=(S.log&&S.log.entries)||[],on=!!st.emailAuto;
-  const T=[['gentle','תזכורת עדינה','כשנשארו 21 ימים או יותר וחסר סכום'],['end','תזכורת לקראת סוף השנה','פחות מ־21 ימים וחסר סכום'],['thanks','מייל תודה','כשכל המעשר של השנה נתרם'],['none','לא לשלוח','כשאין מה להזכיר, כשמייל נשלח לאחרונה או כשהשליחה כבויה']];
+  const T=[['gentle','תזכורת רגילה','כשיש עוד זמן וחסר סכום'],['end','לקראת סוף התקופה','כשהזמן קצר ביחס למה שנשאר לתרום'],['thanks','מייל תודה','כשכל המעשר של השנה נתרם'],['none','לא לשלוח','כשעדיף לחכות, כשמייל נשלח לאחרונה או כשהשליחה כבויה']];
   const RT={gentle:'תזכורת עדינה',end:'תזכורת לקראת סוף השנה',thanks:'מייל תודה',none:'לא לשלוח'};
   const fmt=t=>{try{return new Date(t).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
   return `<section class="band"><div class="wrap">
@@ -671,7 +671,7 @@ function vAgent(){
    <div class="panel"><h3>מה הסוכן בודק</h3>
     <p class="small mute" style="margin:0">התרומה היא התחייבות שקבעת לעצמך, אז השאלה היא לא אם לתרום, אלא איך ומתי להזכיר.</p>
     <div class="calc" style="max-width:none"><div><span>מעשר שהופרש ב־${N.y}</span><span class="num">${ils(N.D.owedY)}</span></div><div><span>כבר נתרם ב־${N.y}</span><span class="num">${ils(N.D.givenY)}</span></div><div><span>חסר</span><b class="num">${ils(N.leftY)}${N.D.owedY?' ('+Math.round((1-N.share)*100)+'%)':''}</b></div><div><span>ימים עד סוף השנה</span><b>${N.days}</b></div></div>
-    <div class="calc" style="max-width:none"><div><b>איזה סוג תזכורת</b><span></span></div>${T.map(([k,n,w])=>`<div class="opt2 ${N.type===k?'sel':''}"><span>${N.type===k?ic('check',15)+' ':''}${n}</span><span class="small">${w}</span></div>`).join('')}</div>
+    <div class="calc" style="max-width:none"><div><b>מה הסוכן יכול להחליט</b><span></span></div><p class="small mute" style="margin:6px 0">הוא שוקל כמה זמן נשאר, כמה חסר, ומה קרה אחרי התזכורות הקודמות. הסימון כאן הוא רק הערכה של היום.</p>${T.map(([k,n,w])=>`<div class="opt2 ${N.type===k?'sel':''}"><span>${N.type===k?ic('check',15)+' ':''}${n}</span><span class="small">${w}</span></div>`).join('')}</div>
     <div class="note" style="margin-top:14px">${ic('lock')}<span><b>הסוכן לא בודק את קופת המחיה.</b> היא מעטפה נפרדת, ומה שקורה בה לא משנה את התרומה.</span></div>
    </div>
    <div class="panel"><div class="phead"><h3>המייל הבא</h3><span class="pill">תצוגה מקדימה</span></div>
