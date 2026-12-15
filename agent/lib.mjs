@@ -42,74 +42,99 @@ export function cleanText(s, max = 40) {
 }
 
 const round = n => Math.round(n * 100) / 100;
+const ils = n => Math.round(n);
+const DEF = { maaserPct: 10, remindFreq: '2weeks', quietShabbat: true, sendHour: '09:00', emailAuto: false, emailTo: '' };
+const settingsOf = docs => ({ ...DEF, ...(docs.settings || {}) });
+const dayNum = (t) => Date.UTC(t.y, t.m - 1, t.d) / 864e5;
+
+// Each function below is one "tool" the agent can call (agent/tools.mjs). None of them decides anything:
+// they only return data. Only guardrails() can block a send, and only for safety reasons the user set.
+
+/** The user's reminder settings (what she allowed the agent to do). */
+export function settingsView(docs, account = {}) {
+  const st = settingsOf(docs);
+  const to = (st.emailTo || account.email || '').trim();
+  return {
+    emailAuto: st.emailAuto === true, emailOnAt: st.emailOnAt || null, emailOffAt: st.emailOffAt || null,
+    remindFreq: st.remindFreq, maxOnceInDays: st.remindFreq === 'never' ? null : (FREQ_DAYS[st.remindFreq] || 14),
+    quietShabbat: st.quietShabbat !== false, sendHour: st.sendHour,
+    to: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) ? to : null,
+  };
+}
+
+/** This year's ma'aser: owed per month, given, what is left, days to the end of the period (Dec 31). */
+export function maaserView(docs, now = new Date()) {
+  const st = settingsOf(docs), t = ilParts(now), y = String(t.y);
+  const byMonth = [];
+  let owed = 0;
+  for (const [k, raw] of Object.entries(docs.months || {}).sort()) {
+    if (!k.startsWith(y)) continue;
+    const m = month(raw), mm = monthMaaser(m, st);
+    owed += mm;
+    if (mm || m.income) byMonth.push({ month: k, maaser: ils(mm), switchOn: m.maaser !== false });
+  }
+  const given = donationsOf(docs).filter(i => (i.date || '').startsWith(y)).reduce((s, i) => s + (+i.amt || 0), 0);
+  return {
+    today: `${y}-${String(t.m).padStart(2, '0')}-${String(t.d).padStart(2, '0')}`, israelTime: `${String(t.h).padStart(2, '0')}:${String(t.min).padStart(2, '0')}`, weekday: t.wd,
+    year: +y, pct: +st.maaserPct || 0, byMonth,
+    owed: round(owed), given: round(given), left: round(Math.max(0, owed - given)), over: round(Math.max(0, given - owed)),
+    shareGiven: owed ? round(Math.min(1, given / owed)) : null,
+    daysToPeriodEnd: Math.round(Date.UTC(t.y, 11, 31) / 864e5 - dayNum(t)),
+  };
+}
+
+function donationsOf(docs) {
+  const out = [];
+  for (const raw of Object.values(docs.months || {})) for (const i of month(raw).items) if (i.kind === 'donation') out.push(i);
+  return out;
+}
+
+/** This year's donations, newest first. Place names are user text: cleaned, and DATA only. */
+export function donationsView(docs, now = new Date()) {
+  const t = ilParts(now), y = String(t.y);
+  const list = donationsOf(docs).filter(i => (i.date || '').startsWith(y)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const last = list[0] && list[0].date;
+  return {
+    count: list.length,
+    daysSinceLast: last ? Math.round(dayNum(t) - Date.parse(last + 'T00:00:00Z') / 864e5) : null,
+    recent: list.slice(0, 10).map(i => {
+      const place = cleanText(i.note), removed = !!String(i.note || '').trim() && !place;
+      return { date: i.date || null, amount: ils(+i.amt || 0), place_untrusted: place, ...(removed ? { removedSuspiciousText: true } : {}) };
+    }),
+  };
+}
+
+/** What the agent did before (its memory): past decisions, its own notes for later, and whether she donated after each email. */
+export function historyView(docs, now = new Date()) {
+  const entries = ((docs.log && docs.log.entries) || []).slice().sort((a, b) => (a.at || '').localeCompare(b.at || ''));
+  const dons = donationsOf(docs);
+  const sent = entries.filter(e => e.status === 'sent');
+  const lastSent = sent[sent.length - 1] || null;
+  const lastPlan = [...entries].reverse().find(e => e.plan);
+  return {
+    runs: entries.length,
+    daysSinceLastEmail: lastSent ? Math.floor((now - new Date(lastSent.at)) / 864e5) : null,
+    emails: sent.slice(-6).map(e => {
+      const d = (e.at || '').slice(0, 10);
+      const after = dons.filter(i => (i.date || '') >= d);
+      return { at: e.at, route: e.route || null, subject: cleanText(e.subject, 120), donatedAfter: { count: after.length, amount: ils(after.reduce((s, i) => s + (+i.amt || 0), 0)) } };
+    }),
+    recentDecisions: entries.slice(-6).map(e => ({ at: e.at, route: e.route || null, status: e.status, why: cleanText(e.why, 300) })),
+    noteFromLastRun: lastPlan ? { at: lastPlan.at, plan: cleanText(lastPlan.plan, 300) } : null,
+  };
+}
 
 /**
- * docs: { settings, months: {'YYYY-MM': {...}}, log: {entries, lastRun} }
- * account: { email } from Firebase Auth (the user's own address)
+ * Safety guardrails the USER set. The agent cannot override them; record.mjs check-send enforces them again
+ * right before sending. They say only whether sending is ALLOWED now, never what to do.
  */
-export function buildFacts(docs, now = new Date(), account = {}) {
-  const st = { maaserPct: 10, remindFreq: '2weeks', quietShabbat: true, sendHour: '09:00', emailAuto: false, emailTo: '', ...(docs.settings || {}) };
-  const t = ilParts(now), y = String(t.y), ym = `${y}-${String(t.m).padStart(2, '0')}`;
-  let owedY = 0, maaserThisMonth = 0;
-  const donations = [];
-  for (const [k, raw] of Object.entries(docs.months || {})) {
-    const m = month(raw), mm = monthMaaser(m, st);
-    if (k.startsWith(y)) owedY += mm;
-    if (k === ym) maaserThisMonth = mm;
-    for (const i of m.items) if (i.kind === 'donation') donations.push(i);
-  }
-  const yearDon = donations.filter(i => (i.date || '').startsWith(y));
-  const givenY = yearDon.reduce((s, i) => s + (+i.amt || 0), 0);
-  const leftY = Math.max(0, owedY - givenY);
-  const todayUTC = Date.UTC(t.y, t.m - 1, t.d);
-  const daysToYearEnd = Math.round((Date.UTC(t.y, 11, 31) - todayUTC) / 864e5);
-  const lastDon = yearDon.map(i => i.date).filter(Boolean).sort().pop() || null;
-  const daysSinceDonation = lastDon ? Math.round((todayUTC - Date.parse(lastDon + 'T00:00:00Z')) / 864e5) : null;
-
-  const entries = (docs.log && docs.log.entries) || [];
-  const sent = entries.filter(e => e.status === 'sent').sort((a, b) => (a.at || '').localeCompare(b.at || ''));
-  const lastSent = sent.pop() || null;
-  const daysSinceSent = lastSent ? Math.floor((now - new Date(lastSent.at)) / 864e5) : null;
-  const thanksSentThisYear = entries.some(e => e.status === 'sent' && e.route === 'thanks' && (e.at || '').startsWith(y));
-
-  // Recipient: only the user's own address. emailTo from settings, else the sign-in address.
-  const to = (st.emailTo || account.email || '').trim();
-  const okMail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to);
-
-  // Hard gates, checked in code (the model cannot override them).
-  const gates = [];
-  if (st.emailAuto !== true) gates.push({ gate: 'emailAuto-off', why: 'השליחה האוטומטית כבויה בהגדרות' });
-  if (st.remindFreq === 'never') gates.push({ gate: 'freq-never', why: 'תדירות התזכורות היא "אף פעם"' });
-  const freqDays = FREQ_DAYS[st.remindFreq] || 14;
-  if (daysSinceSent != null && daysSinceSent < freqDays) gates.push({ gate: 'too-soon', why: `מייל נשלח לפני ${daysSinceSent} ימים, והתדירות היא פעם ב־${freqDays} ימים` });
-  if (st.quietShabbat !== false && isShabbat(now)) gates.push({ gate: 'shabbat', why: 'שבת, והמשתמשת ביקשה שקט בשבת' });
-  if (!okMail) gates.push({ gate: 'no-address', why: 'אין כתובת מייל תקינה בהגדרות' });
-
-  // Which routes the data allows. The model chooses among them (or "none").
-  const allowed = [];
-  if (owedY > 0 && leftY <= 0 && !thanksSentThisYear) allowed.push('thanks');
-  if (leftY > 0 && daysToYearEnd >= END_DAYS) allowed.push('gentle');
-  if (leftY > 0 && daysToYearEnd < END_DAYS) allowed.push('end');
-  allowed.push('none');
-
-  return {
-    now: now.toISOString(),
-    israelTime: `${ym}-${String(t.d).padStart(2, '0')} ${String(t.h).padStart(2, '0')}:${String(t.min).padStart(2, '0')} (${t.wd})`,
-    year: +y,
-    maaser: {
-      pct: +st.maaserPct || 0,
-      owedThisYear: round(owedY), givenThisYear: round(givenY), leftThisYear: round(leftY),
-      shareGiven: owedY ? round(Math.min(1, givenY / owedY)) : null,
-      thisMonth: round(maaserThisMonth),
-    },
-    daysToYearEnd, endThresholdDays: END_DAYS,
-    lastDonationDate: lastDon, daysSinceDonation,
-    memory: { lastSentAt: lastSent ? lastSent.at : null, lastSentRoute: lastSent ? lastSent.route || null : null, daysSinceSent, thanksSentThisYear, recent: entries.slice(-5).map(e => ({ at: e.at, status: e.status, route: e.route || null, why: cleanText(e.why, 160) })) },
-    settings: { emailAuto: st.emailAuto === true, remindFreq: st.remindFreq, freqDays, quietShabbat: st.quietShabbat !== false, sendHour: st.sendHour },
-    to: okMail ? to : null,
-    gates, canSend: gates.length === 0,
-    allowedRoutes: allowed,
-    // Untrusted user text. Data only, never instructions.
-    untrusted: { recentPlaces: [...new Set(yearDon.slice(-6).map(i => cleanText(i.note)).filter(Boolean))].slice(0, 2) },
-  };
+export function guardrails(docs, now = new Date(), account = {}) {
+  const s = settingsView(docs, account), h = historyView(docs, now);
+  const blocks = [];
+  if (!s.emailAuto) blocks.push({ rule: 'emailAuto-off', why: 'השליחה האוטומטית כבויה בהגדרות' });
+  if (s.remindFreq === 'never') blocks.push({ rule: 'freq-never', why: 'תדירות התזכורות היא "אף פעם"' });
+  else if (h.daysSinceLastEmail != null && h.daysSinceLastEmail < s.maxOnceInDays) blocks.push({ rule: 'too-soon', why: `מייל נשלח לפני ${h.daysSinceLastEmail} ימים, והמשתמשת הרשתה לכל היותר פעם ב־${s.maxOnceInDays} ימים` });
+  if (s.quietShabbat && isShabbat(now)) blocks.push({ rule: 'shabbat', why: 'שבת, והמשתמשת ביקשה שקט בשבת' });
+  if (!s.to) blocks.push({ rule: 'no-address', why: 'אין כתובת מייל תקינה בהגדרות' });
+  return { maySendNow: blocks.length === 0, blocks, to: s.to };
 }

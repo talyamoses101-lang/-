@@ -8,7 +8,7 @@
 import { readFileSync, appendFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildFacts, cleanText } from './lib.mjs';
+import { guardrails, cleanText } from './lib.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixtureRun = process.argv.includes('--fixture');
@@ -31,13 +31,12 @@ async function load() {
 
 if (cmd === 'check-send') {
   const { docs, account } = await load();
-  const f = buildFacts(docs, new Date(), account);
+  const g = guardrails(docs, new Date(), account);
   const to = (arg('--to') || '').trim();
-  const why = [];
-  if (!f.canSend) why.push(...f.gates.map(g => g.why));
-  if (!f.to || to.toLowerCase() !== f.to.toLowerCase()) why.push('הכתובת שונה מהכתובת של המשתמשת בהגדרות');
+  const why = g.blocks.map(b => b.why);
+  if (!g.to || to.toLowerCase() !== g.to.toLowerCase()) why.push('הכתובת שונה מהכתובת של המשתמשת בהגדרות');
   if (why.length) { console.log('STOP: ' + why.join('; ')); process.exit(3); }
-  console.log('SEND_OK ' + f.to);
+  console.log('SEND_OK ' + g.to);
 } else if (cmd === 'log') {
   const d = JSON.parse(readFileSync(arg('--file'), 'utf8'));
   if (!ROUTES.includes(d.route)) throw new Error('route must be one of ' + ROUTES);
@@ -49,6 +48,7 @@ if (cmd === 'check-send') {
     to: d.status === 'sent' ? cleanText(d.to, 120) : '',
     subject: d.status === 'sent' ? cleanText(d.subject, 120) : d.route === 'none' ? 'לא נשלח מייל' : ROUTE_HE[d.route] + ' (לא נשלחה)',
     why: cleanText(d.why, 400),
+    plan: cleanText(d.plan, 300), // the agent's note to its next run: what to watch for, when to act
     considered: (d.considered || []).slice(0, 4).map(c => ({ route: ROUTES.includes(c.route) ? c.route : 'none', reason: cleanText(c.reason, 200) })),
   };
   // cleanText drops anything with "@", so the address is validated on its own.
@@ -63,7 +63,7 @@ if (cmd === 'check-send') {
     });
   }
   mkdirSync(dirname(MEMORY), { recursive: true });
-  appendFileSync(MEMORY, `\n## ${at}\n- מסלול: ${ROUTE_HE[entry.route]} (${entry.route})\n- סטטוס: ${entry.status}${entry.to ? ' אל ' + entry.to : ''}\n- נימוק: ${entry.why}\n${entry.considered.map(c => `- נשקל: ${ROUTE_HE[c.route]}: ${c.reason}`).join('\n')}\n`);
+  appendFileSync(MEMORY, `\n## ${at}\n- מסלול: ${ROUTE_HE[entry.route]} (${entry.route})\n- סטטוס: ${entry.status}${entry.to ? ' אל ' + entry.to : ''}\n- נימוק: ${entry.why}\n${entry.considered.map(c => `- נשקל: ${ROUTE_HE[c.route]}: ${c.reason}`).join('\n')}${entry.plan ? '\n- הערה לריצה הבאה: ' + entry.plan : ''}\n`);
   console.log('LOGGED ' + entry.id + (db ? ' (Firestore + memory file)' : ' (memory file only)'));
 } else {
   console.log('usage: record.mjs check-send --to ADDRESS | log --file decision.json  [--fixture FILE]');
