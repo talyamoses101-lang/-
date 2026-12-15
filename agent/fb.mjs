@@ -1,7 +1,8 @@
 // Firebase Admin connection. The service-account key is NEVER in git:
 //   FIREBASE_SA_KEY = the key JSON itself (cloud secret), or
 //   GOOGLE_APPLICATION_CREDENTIALS = path to the key file outside the repo.
-// Which user: BUDGET_UID, or BUDGET_EMAIL (looked up in Firebase Auth).
+// Which user: BUDGET_UID (preferred: needs only the "Cloud Datastore User" role),
+// or BUDGET_EMAIL (also needs read access to Firebase Auth).
 import { initializeApp, cert, applicationDefault } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
@@ -13,7 +14,7 @@ export function connect() {
 }
 
 export async function whichUser(auth) {
-  if (process.env.BUDGET_UID) { const u = await auth.getUser(process.env.BUDGET_UID); return { uid: u.uid, email: u.email }; }
+  if (process.env.BUDGET_UID) return { uid: process.env.BUDGET_UID.trim(), email: null }; // address comes from settings.emailTo
   if (process.env.BUDGET_EMAIL) { const u = await auth.getUserByEmail(process.env.BUDGET_EMAIL); return { uid: u.uid, email: u.email }; }
   throw new Error('Set BUDGET_UID or BUDGET_EMAIL');
 }
