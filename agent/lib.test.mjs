@@ -53,3 +53,15 @@ test('Shabbat window in Israel time', () => {
   assert.equal(isShabbat(new Date('2026-12-19T20:00:00Z')), false); // Sat 22:00
   assert.equal(isShabbat(new Date('2026-12-17T10:00:00Z')), false); // Thu
 });
+
+test('email: numbers come from the data, user words are escaped, button text stays white', async () => {
+  const { renderEmail } = await import('./email.mjs');
+  const [docs, now] = fx('gentle');
+  const e = renderEmail({ route: 'gentle', subject: 'נשארו 1,200 ₪', paragraphs: ['היי,', 'טקסט <b>x</b>'] }, maaserView(docs, now));
+  assert.match(e.htmlBody, /₪1,200/);
+  assert.match(e.htmlBody, /&lt;b&gt;x&lt;\/b&gt;/);
+  assert.match(e.htmlBody, /<span style="color:#ffffff;">לרשום תרומה<\/span>/);
+  assert.doesNotMatch(e.htmlBody, /<img [^>]*src="http/); // Gmail drops outside images; only the inline logo
+  assert.match(e.body, /#donate/);
+  assert.throws(() => renderEmail({ route: 'none', subject: 'x', paragraphs: ['x'] }, maaserView(docs, now)));
+});
