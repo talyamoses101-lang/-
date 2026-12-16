@@ -497,6 +497,10 @@ function vWallet(){
      <div class="catlist">${cats.map((n,i)=>`<div class="catrow"><span class="sw" style="background:${COLS[i%COLS.length]}"></span><input data-cati="${i}" value="${esc(n)}" aria-label="שם קטגוריה"><button class="icon" data-catdel="${i}" aria-label="מחיקת קטגוריה">${ic('x')}</button></div>`).join('')}</div>
      <form class="add" id="addCat" style="margin-top:10px"><label>קטגוריה חדשה<input id="newCat" placeholder="למשל: קפה בחוץ" required></label><button>הוספה</button></form>
     </details>
+    <details class="cats"><summary>ייבוא מאפליקציה קודמת</summary>
+     <p class="small mute" style="margin:0 0 10px">יש לך קובץ ייבוא (‎.json) עם הוצאות והכנסות קודמות של הקופה? בחרי אותו כאן. לפני שמשהו נשמר יופיע סיכום לאישור, ותנועה שכבר יובאה לא תיכנס פעמיים.</p>
+     <label class="ghost" style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;min-height:44px">${ic('download',16)} בחירת קובץ<input type="file" id="impFile" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label>
+    </details>
   </div></section>`;
 }
 const SH=['ינו׳','פבר׳','מרץ','אפר׳','מאי','יוני','יולי','אוג׳','ספט׳','אוק׳','נוב׳','דצמ׳'];
@@ -802,6 +806,37 @@ function saveItem(it,oldId,msg){
   const k=(it.date||cur+'-01').slice(0,7);editMonth(k,m=>m.items.push(it));
   toast(msg+(k!==cur&&route()==='month'?' (ב'+label(k)+')':''),()=>{const f=findItem(it.id);if(f)editMonth(f.k,m=>m.items=m.items.filter(x=>x.id!==it.id));if(prev)editMonth(prev.k,m=>m.items.push(prev.i))});
 }
+/* Import living-fund history from a file (format kis-living-v1). The data stays out of the site's code:
+   {format:'kis-living-v1', items:[{date:'YYYY-MM-DD', amt, kind:'living'|'deposit', cat, note}]}.
+   Each row gets an id from its content, so importing the same file twice adds nothing. */
+function impId(r,n){let h=0;const s=[r.kind,r.date,r.amt,r.cat,r.note,n].join('|');for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return 'im-'+(h>>>0).toString(36)}
+async function importFile(f){
+  let d;try{if(f.size>1e6)throw 0;d=JSON.parse(await f.text())}catch(e){toast('לא הצלחתי לקרוא את הקובץ');return}
+  if(!d||d.format!=='kis-living-v1'||!Array.isArray(d.items)){toast('זה לא קובץ ייבוא של כיס מסודר');return}
+  const seen={},rows=[];
+  for(const r of d.items){
+    const amt=Math.round(+r.amt*100)/100,kind=r.kind==='deposit'?'deposit':r.kind==='living'?'living':null;
+    if(!kind||!/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')||!(amt>0)||amt>1e6)continue;
+    const it={kind,date:r.date,amt,cat:kind==='living'?String(r.cat||'אחר').trim().slice(0,40)||'אחר':'',note:String(r.note||'').trim().slice(0,200)};
+    const base=[it.kind,it.date,it.amt,it.cat,it.note].join('|');seen[base]=(seen[base]||0)+1;
+    it.id=impId(it,seen[base]);if(!findItem(it.id))rows.push(it);
+  }
+  if(!rows.length){toast('אין בקובץ תנועות חדשות. כל מה שבו כבר נמצא בקופה.');return}
+  const out=rows.filter(r=>r.kind==='living'),inn=rows.filter(r=>r.kind==='deposit');
+  const newCats=[...new Set(out.map(r=>r.cat))].filter(c=>!S.settings.cats.includes(c));
+  const ks=[...new Set(rows.map(r=>r.date.slice(0,7)))].sort();
+  ask({icon:'download',t:'לייבא לקופת המחיה?',p:'התנועות ייכנסו לחודשים שלהן, לחשבון שמחובר עכשיו. המעשר וההוצאות המשתנות לא משתנים.',
+    s:[['חודשים',label(ks[0])+(ks.length>1?' עד '+label(ks[ks.length-1]):'')],['הוצאות מהקופה',out.length+' · '+ils(sumA(out))],...(inn.length?[['הכנסות לקופה',inn.length+' · '+ils(sumA(inn))]]:[]),...(newCats.length?[['קטגוריות חדשות',newCats.join(', ')]]:[])],
+    ok:'ייבוא',fn:()=>{
+      const fresh=ks.filter(k=>!S.months[k]);
+      if(newCats.length){S.settings.cats=[...S.settings.cats,...newCats];persist('settings')}
+      for(const k of ks){const m=JSON.parse(JSON.stringify(month(k)));m.items=[...(m.items||[]),...rows.filter(r=>r.date.startsWith(k))];S.months[k]=m;persist('m-'+k)}
+      render();
+      toast('יובאו '+rows.length+' תנועות לקופת המחיה',()=>{const ids=new Set(rows.map(r=>r.id));
+        for(const k of ks){if(fresh.includes(k)){dropMonth(k);continue}const m=JSON.parse(JSON.stringify(month(k)));m.items=(m.items||[]).filter(x=>!ids.has(x.id));S.months[k]=m;persist('m-'+k)}
+        if(newCats.length){S.settings.cats=S.settings.cats.filter(c=>!newCats.includes(c));persist('settings')}render()});
+    }});
+}
 /* Change one value of a month; the toast can bring the old value back. */
 function setMonthVal(k,field,val,name){
   const old=month(k)[field]??null;if(old===(val??null))return;
@@ -875,6 +910,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target,id=t.id;
+  if(id==='impFile'){const f=t.files&&t.files[0];t.value='';if(f)importFile(f);return}
   if(id==='inc')setMonthVal(cur,'income',num(t.value),'הכנסה נטו');
   else if(id==='penIn'){const k=t.dataset.pk;penEdit=null;setMonthVal(cur,k,num(t.value),k==='rent'?'שכר דירה וקבועות':'לקופת המחיה')}
   else if(t.dataset.gname||t.dataset.gamt||t.dataset.gpaid){const gid=t.dataset.gname||t.dataset.gamt||t.dataset.gpaid,old=(S.settings.goals||[]).find(g=>g.id===gid);if(!old)return;
