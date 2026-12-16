@@ -500,6 +500,7 @@ function vWallet(){
     <details class="cats"><summary>ייבוא מאפליקציה קודמת</summary>
      <p class="small mute" style="margin:0 0 10px">יש לך קובץ ייבוא (‎.json) עם הוצאות והכנסות קודמות של הקופה? בחרי אותו כאן. לפני שמשהו נשמר יופיע סיכום לאישור, ותנועה שכבר יובאה לא תיכנס פעמיים.</p>
      <label class="ghost" style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;min-height:44px">${ic('download',16)} בחירת קובץ<input type="file" id="impFile" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label>
+     ${(()=>{const n=impCount();return n?`<button type="button" class="ghost" id="impUndo" style="margin-inline-start:8px">${ic('x',16)} ביטול הייבוא (${n} תנועות)</button>`:''})()}
     </details>
   </div></section>`;
 }
@@ -810,6 +811,17 @@ function saveItem(it,oldId,msg){
    {format:'kis-living-v1', items:[{date:'YYYY-MM-DD', amt, kind:'living'|'deposit', cat, note}]}.
    Each row gets an id from its content, so importing the same file twice adds nothing. */
 function impId(r,n){let h=0;const s=[r.kind,r.date,r.amt,r.cat,r.note,n].join('|');for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return 'im-'+(h>>>0).toString(36)}
+const impCount=()=>Object.values(S.months).reduce((t,m)=>t+(m.items||[]).filter(x=>String(x.id).startsWith('im-')).length,0);
+/* Remove everything a file import added (ids start with im-). Categories stay; the toast's ביטול brings the rows back. */
+function undoImport(){
+  const got={};for(const[k,m]of Object.entries(S.months)){const r=(m.items||[]).filter(x=>String(x.id).startsWith('im-'));if(r.length)got[k]=r}
+  const all=Object.values(got).flat();if(!all.length)return;
+  const out=all.filter(x=>x.kind==='living'),inn=all.filter(x=>x.kind==='deposit');
+  ask({icon:'alert',warn:true,t:'לבטל את הייבוא?',p:'כל התנועות שנכנסו מקובץ ייבוא יימחקו מהקופה. תנועות שרשמת בעצמך והעברות מהמשכורת נשארות.',
+    s:[['הוצאות שיימחקו',out.length+' · '+ils(sumA(out))],['הכנסות שיימחקו',inn.length+' · '+ils(sumA(inn))]],ok:'ביטול הייבוא',no:'השארה',
+    fn:()=>{for(const k of Object.keys(got)){const m=JSON.parse(JSON.stringify(month(k)));m.items=(m.items||[]).filter(x=>!String(x.id).startsWith('im-'));S.months[k]=m;persist('m-'+k)}render();
+      toast('הייבוא בוטל: נמחקו '+all.length+' תנועות',()=>{for(const[k,r]of Object.entries(got)){const m=JSON.parse(JSON.stringify(month(k)));m.items=[...(m.items||[]),...r];S.months[k]=m;persist('m-'+k)}render()})}});
+}
 async function importFile(f){
   let d;try{if(f.size>1e6)throw 0;d=JSON.parse(await f.text())}catch(e){toast('לא הצלחתי לקרוא את הקובץ');return}
   if(!d||d.format!=='kis-living-v1'||!Array.isArray(d.items)){toast('זה לא קובץ ייבוא של כיס מסודר');return}
@@ -967,6 +979,7 @@ document.addEventListener('click',e=>{
   else if(b.dataset.gdel){const gs=S.settings.goals||[],i=gs.findIndex(g=>g.id===b.dataset.gdel);if(i<0)return;const old=gs[i];editSet(s=>s.goals=s.goals.filter(g=>g.id!==old.id));toast('היעד נמחק',()=>editSet(s=>{s.goals=[...s.goals];s.goals.splice(Math.min(i,s.goals.length),0,old)}))}
   else if(b.dataset.gup){const before=[...(S.settings.goals||[])];editSet(s=>{const g=[...s.goals],i=g.findIndex(x=>x.id===b.dataset.gup);if(i>0)[g[i-1],g[i]]=[g[i],g[i-1]];s.goals=g});toast('סדר היעדים השתנה',()=>editSet(s=>s.goals=before))}
   else if(b.dataset.catdel){const i=+b.dataset.catdel,n=S.settings.cats[i];catOpen=true;if(S.settings.cats.length>1){editSet(s=>s.cats=s.cats.filter((c,j)=>j!==i));toast('הקטגוריה נמחקה: '+n,()=>{catOpen=true;editSet(s=>{s.cats=[...s.cats];s.cats.splice(i,0,n)})})}}
+  else if(b.id==='impUndo')undoImport();
   else if(b.id==='sameLiv'){const v=month(shift(cur,-1)).livIn;setMonthVal(cur,'livIn',v,'לקופת המחיה')}
   else if(b.dataset.go){cur=b.dataset.go;editing=null}
   else if(b.id==='imp'){const y=cur.slice(0,4),added=[];
