@@ -350,7 +350,7 @@ clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'};
 const ic=(n,s=18)=>`<svg class="li" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IP[n]||''}</svg>`;
 document.querySelectorAll('[data-ic]').forEach(e=>e.insertAdjacentHTML('afterbegin',ic(e.dataset.ic,e.tagName==='BUTTON'?20:16)));
 /* Budget advisor: the address of the Cloudflare Worker (worker/advisor.js). Empty = the advisor shows "בקרוב". */
-const ADVISOR_URL='';
+const ADVISOR_URL='https://budget-advisor.talyamoses101.workers.dev/';
 const NAV=[['month','cal','החודש'],['wallet','wallet','קופת המחיה'],['goals','target','יעדי חיסכון'],['donate','heart','תרומות'],['year','chart','סיכום שנתי'],0,['advisor','chat','יועץ',ADVISOR_URL?'':'בקרוב'],['agent','mail','סוכן תזכורות'],['settings','sliders','הגדרות']];
 $('#tabs').innerHTML=NAV.map(n=>n?`<a href="#${n[0]}" data-v="${n[0]}"><span class="ei">${ic(n[1],20)}</span>${n[2]}${n[3]?`<span class="new">${n[3]}</span>`:''}</a>`:'<div class="sep" role="separator"></div>').join('');
 const TITLES=Object.fromEntries(NAV.filter(Boolean).map(n=>[n[0],n[2]]));
