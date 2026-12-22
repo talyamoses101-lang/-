@@ -1,6 +1,6 @@
 // The email template. Claude writes the words; this file only wraps them in the site's design and fills in
 // the numbers from the same data as `tools.mjs mails`, so an email never shows a number the agent guessed.
-//   node agent/email.mjs --file /tmp/mail.json [--fixture FILE --now ISO]
+//   node agent/email.mjs --file /tmp/mail.json [--uid UID] [--fixture FILE --now ISO]
 // mail.json: { "key": "living:2026-12:90", "subject": "...", "paragraphs": ["היי טליה,", "..."] }
 // Without subject or paragraphs, the ready text of that mail is used.
 // Prints JSON: { subject, body (plain text), htmlBody, logo: { path, sha256 } } for Gmail send_message.
@@ -61,7 +61,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const mail = JSON.parse(readFileSync(arg('--file'), 'utf8'));
   let docs, now = new Date();
   if (arg('--fixture')) { const f = JSON.parse(readFileSync(arg('--fixture'), 'utf8')); docs = f.docs; now = new Date(arg('--now') || f.now); }
-  else { const { connect, whichUser, readDocs } = await import('./fb.mjs'); const { db, auth } = connect(); const u = await whichUser(auth); docs = await readDocs(db, u.uid); }
+  else { const { loadUser } = await import('./fb.mjs'); ({ docs } = await loadUser(arg('--uid'))); }
   const out = renderEmail(mail, mailsView(docs, now).mails.find(m => m.key === mail.key));
   out.logo = { path: LOGO, sha256: createHash('sha256').update(readFileSync(LOGO)).digest('hex') };
   console.log(JSON.stringify(out, null, 2));

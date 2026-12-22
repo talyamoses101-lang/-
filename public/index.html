@@ -463,6 +463,8 @@ async function startCloud(u){
     store={save:(key,val)=>F.setDoc(F.doc(col,key),val),del:key=>F.deleteDoc(F.doc(col,key))};
     mode='fb';ready=true;$('#acct').style.display='';setStatus('מחוברת · נשמר בחשבון');render();
     if(migrate){persist('settings');for(const k of Object.keys(S.months))persist('m-'+k)}
+    // The alerts agent mails other users only at this address; the Firestore rules accept only her own verified sign-in address.
+    if(u.email&&u.emailVerified&&S.settings.accountEmail!==u.email){S.settings.accountEmail=u.email;persist('settings')}
   }catch(e){showLogin(FB_ERR[e.code]||'לא הצלחתי לטעון את הנתונים ('+(e.code||e.message)+')')}
 }
 async function initFirebase(){
@@ -691,6 +693,8 @@ function vYear(){
 }
 const okMail=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v||'');
 const mailTo=()=>S.settings.emailTo||(fbUser&&fbUser.email)||'';
+// A typed address is kept only where one was already set (the site's owner). Everyone else gets mail only at her sign-in address.
+const typedTo=()=>!fbUser||!!(S.settings.emailTo&&S.settings.emailTo!==fbUser.email);
 /* ---------- mail choices ----------
    settings.mail: {maaser:{on,freq,steps,end,skip:{y,s}}, living:{on,steps}, month:{on,steps}, goals:{on,skip:[ids]}, report:{on,every}, hold:{key:at}}
    steps are percents. skip: what had already happened when she turned it on, so no mail comes for it. hold: mails she chose not to send.
@@ -806,7 +810,8 @@ function vSettings(){
   <h3 id="mails" style="font-size:22px;margin:34px 0 12px">המיילים שלי</h3>
   <div class="panel"><h3 style="margin-bottom:4px">הגדרות כלליות</h3><p class="small mute" style="margin:0 0 16px">חלות על כל המיילים.</p><div style="display:flex;align-items:center;justify-content:space-between;gap:14px"><div><b>שליחת מיילים</b><div class="small mute">${on?'פעילה. אפשר לעצור בכל רגע.':'כבויה. הבחירות שלך נשמרות, ושום מייל לא יישלח.'}</div></div>${tg('emailAuto',on,'שליחת מיילים')}</div>
    <div class="mset">
-    <div class="fld"><label for="mTo">לאיזו כתובת</label><input id="mTo" data-sset="emailTo" data-name="כתובת מייל" type="email" dir="ltr" style="text-align:right" value="${esc(mailTo())}" placeholder="name@example.com"></div>
+    ${typedTo()?`<div class="fld"><label for="mTo">לאיזו כתובת</label><input id="mTo" data-sset="emailTo" data-name="כתובת מייל" type="email" dir="ltr" style="text-align:right" value="${esc(mailTo())}" placeholder="name@example.com"></div>`
+     :`<div class="fld"><label>לאיזו כתובת</label><div dir="ltr" style="text-align:right;padding:10px 0;font-weight:600">${esc(mailTo()||'—')}</div><div class="small mute">הכתובת שאיתה התחברת. מטעמי בטיחות הסוכן שולח רק אליה.</div></div>`}
     <div class="fld"><label for="mHr">באיזו שעה</label><select id="mHr" data-sset="sendHour" data-name="שעת שליחה">${['07:00','08:00','09:00','12:00','17:00','20:00'].map(h=>`<option ${(st.sendHour||'09:00')===h?'selected':''}>${h}</option>`).join('')}</select></div>
     <div class="fld"><label>שקט בשבת וחג</label><div class="sw3">${tg('quietShabbat',st.quietShabbat!==false,'שקט בשבת וחג')}</div></div>
    </div></div>

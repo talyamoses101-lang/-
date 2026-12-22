@@ -1,9 +1,19 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function own(uid) { return request.auth != null && request.auth.uid == uid; }
+    // settings.accountEmail is the only address the alerts agent may mail (for every user but the owner).
+    // It can hold only the user's own sign-in address, and only one Google has verified.
+    function emailOk() {
+      return !('accountEmail' in request.resource.data)
+        || (request.resource.data.accountEmail == request.auth.token.email && request.auth.token.email_verified == true);
+    }
     // Each signed-in user can read and write only her own data: users/{uid}/budget/{doc}
     match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, delete: if own(uid);
+    }
+    match /users/{uid}/budget/{doc} {
+      allow create, update: if own(uid) && (doc != 'settings' || emailOk());
     }
   }
 }

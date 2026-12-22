@@ -139,3 +139,22 @@ test('email: numbers come from the data, user words are escaped, button text sta
   const all = { living: { on: true, steps: [90] }, month: { on: true, steps: [90] }, goals: { on: true }, report: { on: true, every: 'week' } };
   for (const m of mailsView(base(all, { settings: { goals: [{ id: 'a', name: '<i>x', target: 10 }] } }), NOW).mails) assert.doesNotMatch(renderEmail({}, m).htmlBody, /undefined|NaN|<i>/);
 });
+
+test('other users: mail only to the verified sign-in address, never a typed one', () => {
+  const docs = { settings: { emailAuto: true, emailTo: 'someone.else@example.com', accountEmail: 'teacher@example.com' }, months: {} };
+  assert.equal(settingsView(docs, { owner: false }).to, 'teacher@example.com');
+  assert.equal(settingsView(docs, {}).to, 'someone.else@example.com'); // the owner keeps the address she typed
+  const none = { settings: { emailAuto: true, emailTo: 'someone.else@example.com' }, months: {} };
+  assert.equal(settingsView(none, { owner: false }).to, null);
+  assert.ok(guardrails(none, new Date('2026-12-22T07:00:00Z'), { owner: false }).blocks.some(b => b.rule === 'no-address'));
+});
+
+test('other users: at most 3 mails a day; the owner has no general cap', () => {
+  const sent = at => ({ at, status: 'sent', key: 'month:x', topic: 'month' });
+  const docs = { settings: { emailAuto: true, accountEmail: 't@example.com', quietShabbat: false }, months: {},
+    log: { entries: [sent('2026-12-22T05:00:00Z'), sent('2026-12-22T06:00:00Z'), sent('2026-12-22T07:00:00Z')], sent: {} } };
+  const now = new Date('2026-12-22T09:00:00Z');
+  assert.ok(guardrails(docs, now, { owner: false }).blocks.some(b => b.rule === 'daily-cap'));
+  assert.ok(!guardrails(docs, now, {}).blocks.some(b => b.rule === 'daily-cap'));
+  assert.ok(!guardrails(docs, new Date('2026-12-23T09:00:00Z'), { owner: false }).blocks.some(b => b.rule === 'daily-cap'));
+});

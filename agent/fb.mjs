@@ -34,7 +34,13 @@ export function connect() {
   return { db: getFirestore(), auth: getAuth() };
 }
 
-export async function whichUser(auth) {
+export const ownerUid = () => String(process.env.BUDGET_UID || '').trim();
+const UID = /^[A-Za-z0-9_-]{1,128}$/;
+
+// Which user this command is about: --uid from the command line (one of the users `tools.mjs users` listed),
+// or else the owner (BUDGET_UID / BUDGET_EMAIL).
+export async function whichUser(auth, uidArg) {
+  if (uidArg) { if (!UID.test(uidArg)) throw new Error('bad --uid'); return { uid: uidArg, email: null }; }
   if (process.env.BUDGET_UID) return { uid: process.env.BUDGET_UID.trim(), email: null }; // address comes from settings.emailTo
   if (process.env.BUDGET_EMAIL) { const u = await auth.getUserByEmail(process.env.BUDGET_EMAIL); return { uid: u.uid, email: u.email }; }
   throw new Error('Set BUDGET_UID or BUDGET_EMAIL');
@@ -51,4 +57,27 @@ export async function readDocs(db, uid) {
     else if (k.startsWith('m-')) docs.months[k.slice(2)] = v;
   });
   return docs;
+}
+
+// Everything a command needs about one user. account.owner === false for any other user: the agent may then
+// mail only her verified sign-in address (settings.accountEmail), and at most DAILY_CAP mails a day.
+export async function loadUser(uidArg) {
+  const { db, auth } = connect(); const u = await whichUser(auth, uidArg);
+  const docs = await readDocs(db, u.uid);
+  const owner = !uidArg || (!!ownerUid() && u.uid === ownerUid());
+  return { db, uid: u.uid, docs, account: { email: u.email, owner } };
+}
+
+// Users who turned on automatic mails (settings.emailAuto). At most `max` per run, so a fault can't mail everyone.
+export async function activeUsers(max = 25) {
+  const { db } = connect();
+  const out = [];
+  for (const ref of await db.collection('users').listDocuments()) {
+    if (out.length >= max) break;
+    const st = (await ref.collection('budget').doc('settings').get()).data();
+    if (!st || st.emailAuto !== true) continue;
+    const owner = !!ownerUid() && ref.id === ownerUid();
+    out.push({ uid: ref.id, owner, hasAddress: !!(owner ? (st.emailTo || st.accountEmail) : st.accountEmail) });
+  }
+  return out;
 }

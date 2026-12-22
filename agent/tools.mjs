@@ -8,6 +8,8 @@
 //   mails       the mails her settings call for right now, with the numbers and a ready text for each
 //   schedule    the hour she chose, and the schedule that fits it
 //   guardrails  may an email be sent right now? (safety rules the user set; cannot be overridden)
+//   users       who turned on automatic mails: run every other tool once per user, with --uid UID
+// Without --uid the tools are about the owner (BUDGET_UID).
 import { readFileSync } from 'node:fs';
 import { settingsView, maaserView, donationsView, historyView, guardrails, mailsView, scheduleView } from './lib.mjs';
 
@@ -21,15 +23,15 @@ const TOOLS = {
   guardrails: (d, n, a) => guardrails(d, n, a),
 };
 const tool = process.argv[2];
-if (!TOOLS[tool]) { console.log('tools: ' + Object.keys(TOOLS).join(', ')); process.exit(2); }
+if (tool === 'users') { const { activeUsers } = await import('./fb.mjs'); console.log(JSON.stringify({ users: await activeUsers() }, null, 2)); process.exit(0); }
+if (!TOOLS[tool]) { console.log('tools: users, ' + Object.keys(TOOLS).join(', ')); process.exit(2); }
 const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
 let docs, account = {}, now = new Date();
 if (arg('--fixture')) {
   const f = JSON.parse(readFileSync(arg('--fixture'), 'utf8'));
   docs = f.docs; account = f.account || {}; now = new Date(arg('--now') || f.now);
 } else {
-  const { connect, whichUser, readDocs } = await import('./fb.mjs');
-  const { db, auth } = connect(); const u = await whichUser(auth);
-  docs = await readDocs(db, u.uid); account = { email: u.email };
+  const { loadUser } = await import('./fb.mjs');
+  ({ docs, account } = await loadUser(arg('--uid')));
 }
 console.log(JSON.stringify(TOOLS[tool](docs, now, account), null, 2));

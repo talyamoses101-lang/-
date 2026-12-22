@@ -78,7 +78,9 @@ const dayNum = (t) => Date.UTC(t.y, t.m - 1, t.d) / 864e5;
 /** The user's reminder settings (what she allowed the agent to do). */
 export function settingsView(docs, account = {}) {
   const st = settingsOf(docs);
-  const to = (st.emailTo || account.email || '').trim();
+  // Another user (not the owner): only her own sign-in address, which the Firestore rules let the site
+  // store as accountEmail only when Google verified it. A typed address (emailTo) is ignored for her.
+  const to = String((account.owner === false ? st.accountEmail : st.emailTo || account.email || st.accountEmail) || '').trim();
   return {
     emailAuto: st.emailAuto === true, emailOnAt: st.emailOnAt || null, emailOffAt: st.emailOffAt || null,
     mail: mailPrefs(st),
@@ -257,12 +259,20 @@ export function scheduleView(docs, now = new Date()) {
  * Safety guardrails the USER set. The agent cannot override them; record.mjs check-send enforces them again
  * right before sending. With a key: may this exact mail be sent now?
  */
+// Users other than the owner get at most this many mails a day, whatever topics they chose.
+export const DAILY_CAP = 3;
+function sentToday(docs, now) {
+  const t = ilParts(now), day = d => { const x = ilParts(new Date(d)); return x.y === t.y && x.m === t.m && x.d === t.d; };
+  return ((docs.log && docs.log.entries) || []).filter(e => e.status === 'sent' && e.at && day(e.at)).length;
+}
+
 export function guardrails(docs, now = new Date(), account = {}, key = null) {
   const s = settingsView(docs, account), v = mailsView(docs, now);
   const blocks = [];
   if (!s.emailAuto) blocks.push({ rule: 'emailAuto-off', why: 'השליחה האוטומטית כבויה בהגדרות' });
   if (s.quietShabbat && isShabbat(now)) blocks.push({ rule: 'shabbat', why: 'שבת או חג, והמשתמשת ביקשה שקט' });
   if (!s.to) blocks.push({ rule: 'no-address', why: 'אין כתובת מייל תקינה בהגדרות' });
+  if (account.owner === false && sentToday(docs, now) >= DAILY_CAP) blocks.push({ rule: 'daily-cap', why: `כבר נשלחו היום ${DAILY_CAP} מיילים, המקסימום ליום` });
   if (key && !v.mails.some(m => m.key === key)) blocks.push({ rule: 'not-due', why: 'המייל הזה כבר נשלח, או שההגדרות שלה לא מבקשות אותו עכשיו' });
   return { maySendNow: blocks.length === 0 && v.mails.length > 0, blocks, waiting: v.waiting, to: s.to, mails: v.mails.map(m => ({ key: m.key, optional: m.optional })) };
 }
