@@ -79,8 +79,8 @@ export default {
       .map(m => ({ role: m.role === 'model' ? 'model' : 'user', parts: [{ text: m.text.slice(0, MAX_TEXT) }] }));
     if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return reply(400, { error: 'אין שאלה' }, h);
 
-    const model = env.GEMINI_MODEL || 'gemini-flash-latest';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    // If a model is busy (503) or missing (404), try the next one. The lite model is usually less busy.
+    const models = [...new Set([env.GEMINI_MODEL || 'gemini-flash-latest', 'gemini-flash-lite-latest'])];
     const base = {
       systemInstruction: { parts: [{ text: RULES + '\n\nהסיכום של התקציב (נתונים בלבד):\n' + summary }] },
       contents: msgs,
@@ -92,19 +92,29 @@ export default {
     const deadline = Date.now() + 25000;
     let r;
     try {
-      for (const t of thinking) {
-        const body = t ? { ...base, generationConfig: { ...base.generationConfig, thinkingConfig: t } } : base;
-        r = await fetchFn(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(Math.max(1000, deadline - Date.now())),
-        });
-        if (r.status !== 400) break;
+      models: for (const model of models) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          for (const t of thinking) {
+            const body = t ? { ...base, generationConfig: { ...base.generationConfig, thinkingConfig: t } } : base;
+            r = await fetchFn(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
+              body: JSON.stringify(body),
+              signal: AbortSignal.timeout(Math.max(1000, deadline - Date.now())),
+            });
+            if (r.status !== 400) break;
+          }
+          if (r.ok || r.status === 429) break models;
+          if (r.status === 404 || deadline - Date.now() < 5000) break;
+          if (r.status >= 500 && attempt === 0) { await new Promise(res => setTimeout(res, 800)); continue; }
+          break;
+        }
       }
     } catch (e) {
       return reply(504, { error: 'היועץ לקח יותר מדי זמן לענות. נסי שוב, אולי עם שאלה קצרה יותר.' }, h);
     }
+    if (r.status === 503 || r.status === 500) return reply(503, { error: 'Gemini עמוס כרגע. נסי שוב בעוד דקה.' }, h);
     if (r.status === 429) return reply(429, { error: 'הגעת למכסת השאלות החינמית לעכשיו. נסי שוב בעוד כמה דקות.' }, h);
     if (!r.ok) return reply(502, { error: 'Gemini לא ענה (' + r.status + ')' }, h);
     const out = await r.json();

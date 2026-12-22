@@ -12,10 +12,11 @@ async function token(over = {}) {
   const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', privateKey, new TextEncoder().encode(h + '.' + p));
   return h + '.' + p + '.' + b64u(sig);
 }
-let geminiBody = null, rejectLevels = false, hang = false, tries = [];
+let geminiBody = null, rejectLevels = false, hang = false, tries = [], busy = 0, urls = [];
 const fetchFn = async (url, init) => {
   if (url.includes('jwk')) return new Response(JSON.stringify({ keys: [jwk] }));
-  geminiBody = JSON.parse(init.body);
+  geminiBody = JSON.parse(init.body); urls.push(url.split('/models/')[1].split(':')[0]);
+  if (busy > 0) { busy--; return new Response('{}', { status: 503 }); }
   const t = geminiBody.generationConfig.thinkingConfig; tries.push(t ? JSON.stringify(t) : 'none');
   if (hang) return new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(new Error('aborted'))));
   if (rejectLevels && t && t.thinkingLevel) return new Response('{}', { status: 400 });
@@ -59,4 +60,10 @@ rejectLevels = false;
 const realTimeout = AbortSignal.timeout; AbortSignal.timeout = () => { const c = new AbortController(); setTimeout(() => c.abort(), 50); return c.signal; };
 hang = true; r = await call(await token(), ask); hang = false; AbortSignal.timeout = realTimeout;
 assert.equal(r.status, 504, 'a slow answer stops with a clear message');
+urls = []; busy = 1; r = await call(await token(), ask);
+assert.equal(r.status, 200, 'busy once, then answers'); assert.deepEqual(urls, ['gemini-flash-latest', 'gemini-flash-latest']);
+urls = []; busy = 2; r = await call(await token(), ask);
+assert.equal(r.status, 200, 'busy model -> lite model'); assert.equal(urls.at(-1), 'gemini-flash-lite-latest');
+busy = 99; r = await call(await token(), ask); busy = 0;
+assert.equal(r.status, 503); assert.match((await r.json()).error, /עמוס/);
 console.log('worker tests passed');
