@@ -14,8 +14,12 @@
 ## מבנה הנתונים
 - נתיב: `users/{uid}/budget/{docId}`. כל מסמך כולל שדה `_k` עם המזהה שלו.
 - מסמך `settings`: `cats`, `rent`, `maaserPct`, `goals`, `donOpen`, וגם:
-  `saveGoal` (% יעד חיסכון, 0 = אין), `alertPct` (סף התראה לקופת המחיה, ברירת מחדל 90),
-  `donGoal` (יעד תרומה חודשי ב־₪; הוסר מהממשק, היעד הוא יתרת המעשר. לא למחוק נתונים קיימים), `remindFreq` (`week`/`2weeks`/`month`/`never`), `quietShabbat`, `sendHour` (`"09:00"`),
+  `mail` (על מה לקבל מיילים, הבחירה המפורטת רק בעמוד ההגדרות; מסך הסוכן מדליק ומכבה את אותם ערכים):
+  `{maaser:{on,freq,steps,end,skip:{y,s}}, living:{on,steps}, month:{on,steps}, goals:{on,skip}, report:{on,every}, hold:{key:at}}`. `steps` באחוזים. `skip` = מה שכבר קרה כשהנושא הודלק. `hold` = מיילים שהיא בחרה לא לשלוח.
+  מה שחסר ב־`mail` נלקח מההגדרות הישנות `remindFreq` ו־`alertPct`, **חייבים להמשיך לקרוא אותן**. ההודעה במסך ״החודש״ משתמשת ב־`mail.living.steps`.
+  החישוב "איזה מייל מחכה" נמצא בשני מקומות, `dueMails()` באתר ו־`mailsView()` ב־`agent/lib.mjs`. משנים את שניהם יחד.
+  `saveGoal` (% יעד חיסכון, 0 = אין), `alertPct` (ישן: סף התראה לקופת המחיה),
+  `donGoal` (יעד תרומה חודשי ב־₪; הוסר מהממשק, היעד הוא יתרת המעשר. לא למחוק נתונים קיימים), `remindFreq` (ישן: `week`/`2weeks`/`month`/`never`), `quietShabbat`, `sendHour` (`"09:00"`),
   `emailAuto` (שליחת מיילים אוטומטית, true/false), `emailTo`, `emailOnAt`/`emailOffAt` (מתי הודלק/כובה, ISO).
   `rate` ו־`deduct` נשארו מעמוד שעות העבודה שהוסר; לא למחוק אותם.
 - מסמך לכל חודש: `m-YYYY-MM` (`income`, `rent` (null = לפי ההגדרות), `maaser` (מתג החודש), `livIn`, `items`, `shifts`).
@@ -25,10 +29,10 @@
   - חדשה: `split: {maaser, save, living}` באחוזים, סכום 100. המעשר והחלק לקופה נלקחים בדיוק כפי שנבחרו, גם אם מתג המעשר כבוי. החלק לקופה נכנס ליתרת קופת המחיה.
   - ישנה: `maaser: true/false` בלי `split`. מעשר באחוז מההגדרות, רק אם מתג המעשר של החודש דלוק. **חייבים להמשיך לקרוא את זה.**
 - `goals` הוא מערך של `{id, name, target, paid}`. החיסכון ממלא את היעדים לפי הסדר.
-- מסמך `agent-log` (נכתב על ידי הסוכן, האתר רק קורא): `{entries: [{id, at, route, to, subject, status: 'sent'|'stopped'|'skipped', why, considered: [{route, reason}]}], lastRun}`.
-  `route` הוא `gentle`/`end`/`thanks`/`none`. נשמרות 50 הרשומות האחרונות.
+- מסמך `agent-log` (נכתב על ידי הסוכן, האתר רק קורא): `{entries: [{id, at, route, to, subject, status: 'sent'|'stopped'|'skipped', why, considered: [{route, reason}], key, topic}], lastRun, sent: {key: at}}`. `sent` מונע שליחה כפולה.
+  `route` הוא `gentle`/`end`/`thanks`/`milestone`/`alert`/`goal`/`report`/`none`. נשמרות 50 הרשומות האחרונות.
 
-## סוכן התזכורות
+## סוכן ההתראות
 - הקוד בתיקייה `agent/`, הכללים ומעקות הבטיחות ב־`agent/CLAUDE.md`, ואיך מחליטים בסקיל `.claude/skills/donation-reminder/SKILL.md`.
 - בכל ריצה של הסוכן קוראים קודם את `agent/CLAUDE.md`.
 - שינוי בתיקייה `agent/` או `.claude/` לא מפרסם את האתר מחדש.

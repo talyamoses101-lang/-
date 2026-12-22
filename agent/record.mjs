@@ -1,6 +1,6 @@
 // Two jobs, both called by the agent:
-//   node agent/record.mjs check-send --to ADDRESS
-//     Right before sending: re-reads settings. Prints SEND_OK, or STOP and a reason (exit 3).
+//   node agent/record.mjs check-send --key KEY --to ADDRESS
+//     Right before sending each mail (KEY from tools.mjs mails): re-reads settings. Prints SEND_OK, or STOP and a reason (exit 3).
 //     This is how the "stop" button on the site is respected even mid-run.
 //   node agent/record.mjs log --file decision.json
 //     Writes the decision to Firestore (agent-log, shown on the site) and to agent/memory/decisions.md.
@@ -15,23 +15,24 @@ const fixtureRun = process.argv.includes('--fixture');
 // Test runs with synthetic fixtures write their memory to /tmp, so the real memory file stays clean.
 const MEMORY = fixtureRun ? '/tmp/decisions-fixture.md' : join(here, 'memory', 'decisions.md');
 const MAX_ENTRIES = 50;
-const ROUTES = ['gentle', 'end', 'thanks', 'none'];
+const ROUTES = ['gentle', 'end', 'thanks', 'milestone', 'alert', 'goal', 'report', 'none'];
 const STATUS = ['sent', 'stopped', 'skipped'];
-const ROUTE_HE = { gentle: 'תזכורת עדינה', end: 'תזכורת לקראת סוף השנה', thanks: 'מייל תודה', none: 'לא לשלוח' };
+const ROUTE_HE = { gentle: 'תזכורת עדינה', end: 'תזכורת לקראת סוף השנה', thanks: 'מייל תודה', milestone: 'אחוז מהמעשר', alert: 'התראה על הוצאות', goal: 'הגעה ליעד', report: 'סיכום', none: 'לא לשלוח' };
 const [cmd] = process.argv.slice(2);
 const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
 const fixture = arg('--fixture');
 
 async function load() {
-  if (fixture) { const f = JSON.parse(readFileSync(fixture, 'utf8')); return { docs: f.docs, account: f.account || {}, db: null, uid: null }; }
+  if (fixture) { const f = JSON.parse(readFileSync(fixture, 'utf8')); return { docs: f.docs, account: f.account || {}, db: null, uid: null, now: new Date(arg('--now') || f.now) }; }
   const { connect, whichUser, readDocs } = await import('./fb.mjs');
   const { db, auth } = connect(); const u = await whichUser(auth);
-  return { docs: await readDocs(db, u.uid), account: { email: u.email }, db, uid: u.uid };
+  return { docs: await readDocs(db, u.uid), account: { email: u.email }, db, uid: u.uid, now: new Date() };
 }
 
 if (cmd === 'check-send') {
-  const { docs, account } = await load();
-  const g = guardrails(docs, new Date(), account);
+  const { docs, account, now } = await load();
+  if (!arg('--key')) { console.log('STOP: חסר --key'); process.exit(3); }
+  const g = guardrails(docs, now, account, arg('--key'));
   const to = (arg('--to') || '').trim();
   const why = g.blocks.map(b => b.why);
   if (!g.to || to.toLowerCase() !== g.to.toLowerCase()) why.push('הכתובת שונה מהכתובת של המשתמשת בהגדרות');
@@ -42,9 +43,12 @@ if (cmd === 'check-send') {
   if (!ROUTES.includes(d.route)) throw new Error('route must be one of ' + ROUTES);
   if (!STATUS.includes(d.status)) throw new Error('status must be one of ' + STATUS);
   if (d.status === 'sent' && d.route === 'none') throw new Error('sent needs a real route');
+  const key = /^(maaser|living|month|goal|report):[\w:-]{1,60}$/.test(d.key || '') ? d.key : '';
+  if (d.status === 'sent' && !key) throw new Error('sent needs the key from tools.mjs mails');
+  const topic = { goal: 'goals' }[key.split(':')[0]] || key.split(':')[0];
   const at = new Date().toISOString();
   const entry = {
-    id: 'a' + Date.now().toString(36), at, route: d.route, status: d.status,
+    id: 'a' + Date.now().toString(36), at, route: d.route, status: d.status, ...(key ? { key, topic } : {}),
     to: d.status === 'sent' ? cleanText(d.to, 120) : '',
     subject: d.status === 'sent' ? cleanText(d.subject, 120) : d.route === 'none' ? 'לא נשלח מייל' : ROUTE_HE[d.route] + ' (לא נשלחה)',
     why: cleanText(d.why, 400),
@@ -59,13 +63,17 @@ if (cmd === 'check-send') {
     await db.runTransaction(async tx => {
       const cur = (await tx.get(ref)).data() || {};
       const entries = [...(cur.entries || []), entry].slice(-MAX_ENTRIES);
-      tx.set(ref, { _k: 'agent-log', entries, lastRun: at });
+      // sent[key] outlives the 50 entries, so nothing goes out twice. Goals are kept for good, the rest for 400 days.
+      const old = new Date(Date.now() - 400 * 864e5).toISOString();
+      const sent = Object.fromEntries(Object.entries(cur.sent || {}).filter(([k, v]) => k.startsWith('goal:') || v > old));
+      if (entry.status === 'sent') sent[key] = at;
+      tx.set(ref, { _k: 'agent-log', entries, lastRun: at, sent });
     });
   }
   mkdirSync(dirname(MEMORY), { recursive: true });
-  appendFileSync(MEMORY, `\n## ${at}\n- מסלול: ${ROUTE_HE[entry.route]} (${entry.route})\n- סטטוס: ${entry.status}${entry.to ? ' אל ' + entry.to : ''}\n- נימוק: ${entry.why}\n${entry.considered.map(c => `- נשקל: ${ROUTE_HE[c.route]}: ${c.reason}`).join('\n')}${entry.plan ? '\n- הערה לריצה הבאה: ' + entry.plan : ''}\n`);
+  appendFileSync(MEMORY, `\n## ${at}\n- מסלול: ${ROUTE_HE[entry.route]} (${entry.route})\n${entry.key ? '- מייל: ' + entry.key + '\n' : ''}- סטטוס: ${entry.status}${entry.to ? ' אל ' + entry.to : ''}\n- נימוק: ${entry.why}\n${entry.considered.map(c => `- נשקל: ${ROUTE_HE[c.route]}: ${c.reason}`).join('\n')}${entry.plan ? '\n- הערה לריצה הבאה: ' + entry.plan : ''}\n`);
   console.log('LOGGED ' + entry.id + (db ? ' (Firestore + memory file)' : ' (memory file only)'));
 } else {
-  console.log('usage: record.mjs check-send --to ADDRESS | log --file decision.json  [--fixture FILE]');
+  console.log('usage: record.mjs check-send --key KEY --to ADDRESS | log --file decision.json  [--fixture FILE]');
   process.exit(2);
 }

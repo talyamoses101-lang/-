@@ -3,7 +3,6 @@
 
 export const TZ = 'Asia/Jerusalem';
 export const FREQ_DAYS = { week: 7, '2weeks': 14, month: 30 };
-export const END_DAYS = 21; // fewer days than this until Dec 31 => "end of period" route
 
 // Date parts in Israel time.
 export function ilParts(d) {
@@ -12,10 +11,19 @@ export function ilParts(d) {
   return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour % 24, min: +p.minute, wd: p.weekday };
 }
 
-// Shabbat window (approximate, no holiday calendar): Friday 15:00 to Saturday 21:00, Israel time.
+// Quiet time, approximate: from 15:00 on the eve until 21:00 on the day itself, Israel time.
+// Days of rest: Shabbat and the holidays in Israel (Rosh Hashana, Yom Kippur, Sukkot, Simchat Torah, Pesach first and last, Shavuot).
+const HOLY = { Tishri: [1, 2, 10, 15, 22], Nisan: [15, 21], Sivan: [6] };
+const HEB = new Intl.DateTimeFormat('en-u-ca-hebrew', { timeZone: 'UTC', day: 'numeric', month: 'long' });
+function isHolyDay(utcDay) { // days since 1970, a calendar date in Israel
+  const d = new Date(utcDay * 864e5 + 432e5);
+  if (d.getUTCDay() === 6) return true;
+  const p = Object.fromEntries(HEB.formatToParts(d).map(x => [x.type, x.value]));
+  return (HOLY[p.month] || []).includes(+p.day);
+}
 export function isShabbat(d) {
-  const p = ilParts(d);
-  return (p.wd === 'Fri' && p.h >= 15) || (p.wd === 'Sat' && p.h < 21);
+  const p = ilParts(d), n = dayNum(p);
+  return (isHolyDay(n) && (p.h < 21 || isHolyDay(n + 1))) || (isHolyDay(n + 1) && p.h >= 15);
 }
 
 // Month document as the site reads it (old data included).
@@ -43,8 +51,25 @@ export function cleanText(s, max = 40) {
 
 const round = n => Math.round(n * 100) / 100;
 const ils = n => Math.round(n);
-const DEF = { maaserPct: 10, remindFreq: '2weeks', quietShabbat: true, sendHour: '09:00', emailAuto: false, emailTo: '' };
+const DEF = { maaserPct: 10, remindFreq: '2weeks', alertPct: 90, quietShabbat: true, sendHour: '09:00', emailAuto: false, emailTo: '' };
 const settingsOf = docs => ({ ...DEF, ...(docs.settings || {}) });
+
+/**
+ * What she chose to get mail about (settings.mail). Missing parts come from the older settings:
+ * remindFreq for the ma'aser reminder and alertPct for the living fund. New topics start off.
+ */
+export function mailPrefs(settings) {
+  const st = { ...DEF, ...settings }, m = st.mail || {}, f = st.remindFreq;
+  const def = {
+    maaser: { on: f !== 'never', freq: f === 'never' ? '2weeks' : f, steps: [100], end: true },
+    living: { on: false, steps: [+st.alertPct || 90] },
+    month: { on: false, steps: [100] },
+    goals: { on: false },
+    report: { on: false, every: 'month' },
+  };
+  return Object.fromEntries(Object.keys(def).map(k => [k, { ...def[k], ...(m[k] || {}) }]));
+}
+
 const dayNum = (t) => Date.UTC(t.y, t.m - 1, t.d) / 864e5;
 
 // Each function below is one "tool" the agent can call (agent/tools.mjs). None of them decides anything:
@@ -56,7 +81,7 @@ export function settingsView(docs, account = {}) {
   const to = (st.emailTo || account.email || '').trim();
   return {
     emailAuto: st.emailAuto === true, emailOnAt: st.emailOnAt || null, emailOffAt: st.emailOffAt || null,
-    remindFreq: st.remindFreq, maxOnceInDays: st.remindFreq === 'never' ? null : (FREQ_DAYS[st.remindFreq] || 14),
+    mail: mailPrefs(st),
     quietShabbat: st.quietShabbat !== false, sendHour: st.sendHour,
     to: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) ? to : null,
   };
@@ -104,11 +129,13 @@ export function donationsView(docs, now = new Date()) {
   };
 }
 
+const isMaaser = e => !e.topic || e.topic === 'maaser'; // entries from before the topics are all ma'aser
+
 /** What the agent did before (its memory): past decisions, its own notes for later, and whether she donated after each email. */
 export function historyView(docs, now = new Date()) {
   const entries = ((docs.log && docs.log.entries) || []).slice().sort((a, b) => (a.at || '').localeCompare(b.at || ''));
   const dons = donationsOf(docs);
-  const sent = entries.filter(e => e.status === 'sent');
+  const sent = entries.filter(e => e.status === 'sent' && isMaaser(e)); // only ma'aser mails: the other topics have fixed rules
   const lastSent = sent[sent.length - 1] || null;
   const lastPlan = [...entries].reverse().find(e => e.plan);
   return {
@@ -119,22 +146,123 @@ export function historyView(docs, now = new Date()) {
       const after = dons.filter(i => (i.date || '') >= d);
       return { at: e.at, route: e.route || null, subject: cleanText(e.subject, 120), donatedAfter: { count: after.length, amount: ils(after.reduce((s, i) => s + (+i.amt || 0), 0)) } };
     }),
-    recentDecisions: entries.slice(-6).map(e => ({ at: e.at, route: e.route || null, status: e.status, why: cleanText(e.why, 300) })),
+    recentDecisions: entries.slice(-6).map(e => ({ at: e.at, topic: e.topic || null, route: e.route || null, status: e.status, why: cleanText(e.why, 300) })),
     noteFromLastRun: lastPlan ? { at: lastPlan.at, plan: cleanText(lastPlan.plan, 300) } : null,
   };
 }
 
+/** One month's sums: the same calculation as calc() on the site. */
+export function monthCalc(docs, key) {
+  const st = settingsOf(docs), has = !!(docs.months || {})[key], m = month((docs.months || {})[key]);
+  const sum = f => m.items.filter(f).reduce((t, i) => t + (+i.amt || 0), 0);
+  const inc = (+m.income || 0) + sum(i => i.kind === 'extra');
+  const exL = m.items.filter(i => i.kind === 'extra' && i.split).reduce((t, i) => t + (+i.amt || 0) * (+i.split.living || 0) / 100, 0);
+  const rent = m.rent != null ? +m.rent : +st.rent || 0, maaser = monthMaaser(m, st);
+  const living = sum(i => i.kind === 'living'), vari = sum(i => i.kind === 'variable'), livAll = (+m.livIn || 0) + exL;
+  const exp = rent + maaser + livAll + vari;
+  return { has: has && (inc > 0 || exp > 0), inc, rent, maaser, living, livAll, vari, exp, save: inc - exp };
+}
+
+/** Savings goals, filled in order from all the savings, as on the site. */
+export function goalsState(docs) {
+  const st = settingsOf(docs);
+  let pool = 0;
+  for (const k of Object.keys(docs.months || {})) { const c = monthCalc(docs, k); if (c.has) pool += c.save; }
+  pool = Math.max(0, pool);
+  return (st.goals || []).map(g => {
+    const target = +g.target || 0, have = g.paid ? target : Math.min(pool, target);
+    pool -= Math.min(pool, target);
+    return { id: g.id, name: cleanText(g.name) || 'היעד שלך', target, have, paid: !!g.paid, reached: !g.paid && target > 0 && have >= target };
+  });
+}
+
+const HM = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+const nis = n => '₪' + Math.round(n).toLocaleString('en-US');
+const p2 = n => String(n).padStart(2, '0');
+
+// The highest chosen percent that was passed, unless it (or a higher one) was already handled.
+export function stepDue(steps, pct, handled) {
+  const h = Math.max(0, ...(steps || []).filter(s => s <= pct + 1e-9));
+  return h && !handled.some(s => s >= h) ? h : null;
+}
+
+/**
+ * The mails her settings call for right now, at most one per topic. Nothing here is a judgment call, except
+ * 'maaser:remind': there the agent decides whether today is a good day (optional: true).
+ * key marks a mail as done, so it goes out once: agent-log.sent[key], or settings.mail.hold[key] ("don't send" on the site).
+ */
+export function mailsView(docs, now = new Date()) {
+  const st = settingsOf(docs), P = mailPrefs(st), t = ilParts(now), ym = `${t.y}-${p2(t.m)}`, today = dayNum(t);
+  const log = docs.log || {}, sent = log.sent || {}, hold = (st.mail || {}).hold || {};
+  const done = { ...hold, ...sent };
+  const handled = prefix => Object.keys(done).filter(k => k.startsWith(prefix)).map(k => +k.slice(prefix.length)).filter(n => n > 0);
+  const old = (log.entries || []).filter(e => e.status === 'sent' && isMaaser(e) && !e.key); // before keys existed
+  const out = [], waiting = [];
+  const add = (key, topic, route, card, extra = {}) => out.push({ key, topic, route, optional: false, ...card, ...extra });
+
+  if (P.maaser.on) {
+    const m = maaserView(docs, now), full = m.left < 0.5, pct = m.owed ? (full ? 100 : m.given / m.owed * 100) : 0;
+    const base = `maaser:${m.year}:`, skip = P.maaser.skip && P.maaser.skip.y === m.year ? P.maaser.skip.s || [] : [];
+    const thisYear = e => (e.at || '').startsWith(String(m.year));
+    const was = [...handled(base), ...skip, ...(old.some(e => e.route === 'thanks' && thisYear(e)) ? [100] : [])];
+    const step = m.owed ? stepDue(P.maaser.steps, pct, was) : null;
+    const card = { kicker: `מעשר ${m.year}`, hero: nis(m.left), caption: `נשאר לתרום · ${m.daysToPeriodEnd} ימים לסוף השנה`, share: m.owed ? m.given / m.owed : 0, cta: ['לרשום תרומה', '#donate'],
+      facts: { owed: ils(m.owed), given: ils(m.given), left: ils(m.left), pct: Math.floor(pct), daysToPeriodEnd: m.daysToPeriodEnd } };
+    const last = [...[...Object.entries(hold), ...Object.entries(sent)].filter(([k]) => k.startsWith('maaser:')).map(([, at]) => at), ...old.map(e => e.at)].filter(Boolean).sort().pop();
+    const since = last ? today - dayNum(ilParts(new Date(last))) : null, every = FREQ_DAYS[P.maaser.freq] || (P.maaser.freq === 'never' ? null : 14);
+    if (step === 100) add(base + 100, 'maaser', 'thanks', { ...card, hero: nis(m.owed), caption: `כל המעשר של ${m.year} נתרם`, share: 1, cta: ['לראות את התרומות', '#donate'], because: 'כי בחרת מייל כשכל המעשר נתרם', subject: `כל המעשר של ${m.year} נתרם. תודה!`, text: ['סיימת את כל המעשר של השנה. כל הכבוד!'] });
+    else if (P.maaser.end && !full && m.daysToPeriodEnd <= 14 && !done[base + 'end'] && !old.some(e => e.route === 'end' && thisYear(e)))
+      add(base + 'end', 'maaser', 'end', { ...card, because: 'כי בחרת תזכורת לפני סוף השנה', subject: `${m.daysToPeriodEnd} ימים לסוף השנה: נשארו ${nis(m.left)} מהמעשר`, text: [`השנה הפרשת ${nis(m.owed)} למעשר, וכבר תרמת ${nis(m.given)}.`, `נשארו ${nis(m.left)} לתרום עד סוף השנה.`] });
+    else if (step) add(base + step, 'maaser', 'milestone', { ...card, because: `כי בחרת מייל כשתרמת ${step}% מהמעשר`, subject: `כבר תרמת ${Math.floor(pct)}% מהמעשר של ${m.year}`, text: [`השנה הפרשת ${nis(m.owed)} למעשר, וכבר תרמת ${nis(m.given)}. יפה מאוד!`] });
+    else if (every && !full && m.owed) {
+      if (since != null && since < every) waiting.push({ rule: 'too-soon', why: `מייל על המעשר נשלח לפני ${since} ימים, והמשתמשת בחרה תזכורת לכל היותר פעם ב־${every} ימים` });
+      else add('maaser:remind', 'maaser', 'gentle', { ...card, because: 'כי בחרת תזכורת קבועה על המעשר', subject: `נשארו ${nis(m.left)} מהמעשר של ${m.year}`, text: [`השנה הפרשת ${nis(m.owed)} למעשר, וכבר תרמת ${nis(m.given)}.`] }, { optional: true });
+    }
+  }
+  const c = monthCalc(docs, ym), mn = HM[t.m - 1], daysLeft = new Date(Date.UTC(t.y, t.m, 0)).getUTCDate() - t.d;
+  if (P.living.on && c.livAll > 0) {
+    const pct = c.living / c.livAll * 100, left = c.livAll - c.living, step = stepDue(P.living.steps, pct, handled(`living:${ym}:`)), p = Math.floor(pct);
+    if (step) add(`living:${ym}:${step}`, 'living', 'alert', { kicker: `קופת המחיה · ${mn}`, hero: nis(Math.abs(left)), caption: left < 0 ? `מעבר לקופה של ${mn} (${nis(c.livAll)})` : `נשארו מתוך ${nis(c.livAll)} של ${mn}`, share: pct / 100, warn: pct >= 90, cta: ['לקופת המחיה', '#wallet'], because: `כי בחרת מייל ב־${step}% מהקופה`,
+      subject: left > 0 ? `נשארו ${nis(left)} בקופת המחיה` : left === 0 ? 'הקופה של החודש נגמרה' : `יצאו ${nis(-left)} מעבר לקופה של החודש`,
+      text: [`יצאו ${p}% מהקופה של החודש${left > 0 && daysLeft > 0 ? `, ונשארו ${daysLeft} ימים. זה בערך ${nis(left / daysLeft)} ליום` : ''}.`], facts: { budget: ils(c.livAll), spent: ils(c.living), left: ils(left), pct: p, daysLeft } });
+  }
+  if (P.month.on && c.inc > 0) {
+    const pct = c.exp / c.inc * 100, step = stepDue(P.month.steps, pct, handled(`month:${ym}:`)), p = Math.floor(pct);
+    if (step) add(`month:${ym}:${step}`, 'month', 'alert', { kicker: `הוצאות מול הכנסה · ${mn}`, hero: nis(c.exp), caption: `יצאו מתוך ${nis(c.inc)} שנכנסו ב${mn}`, share: pct / 100, warn: pct >= 100, cta: ['למסך החודש', '#month'], because: `כי בחרת מייל ב־${step}% מההכנסה`,
+      subject: c.exp > c.inc ? `ב${mn} יצא יותר ממה שנכנס` : `יצאו ${p}% ממה שנכנס ב${mn}`, text: ['זה כולל שכר דירה, מעשר, קופת המחיה והוצאות משתנות.'], facts: { income: ils(c.inc), out: ils(c.exp), pct: p } });
+  }
+  if (P.goals.on) {
+    const g = goalsState(docs).find(g => g.reached && !done['goal:' + g.id] && !(P.goals.skip || []).includes(g.id));
+    if (g) add('goal:' + g.id, 'goals', 'goal', { kicker: 'יעדי חיסכון', hero: nis(g.target), caption: `נחסכו ל${g.name}`, share: 1, cta: ['ליעדי החיסכון', '#goals'], because: 'כי ביקשת מייל כשמגיעים ליעד', subject: `הגעת ליעד: ${g.name}`, text: ['כל הכבוד! חסכת את כל הסכום.'], facts: { goal_untrusted: g.name, target: ils(g.target) } });
+  }
+  if (P.report.on) {
+    const wk = P.report.every === 'week', wd = new Date(today * 864e5).getUTCDay();
+    const prev = t.m === 1 ? `${t.y - 1}-12` : `${t.y}-${p2(t.m - 1)}`;
+    const key = wk ? 'report:w:' + new Date((today - wd) * 864e5).toISOString().slice(0, 10) : 'report:' + prev;
+    const r = monthCalc(docs, wk ? ym : prev), name = wk ? mn : HM[+prev.slice(5) - 1];
+    if ((wk ? wd <= 2 : t.d <= 7) && r.has && !done[key]) add(key, 'report', 'report', { kicker: wk ? 'סיכום שבועי' : 'סיכום חודשי', hero: (r.save < 0 ? '-' : '') + nis(Math.abs(r.save)), caption: r.save < 0 ? `יצא יותר ממה שנכנס ב${name}` : wk ? `נשאר לחיסכון ב${name}, עד עכשיו` : `נשאר לחיסכון ב${name}`,
+      rows: [['נכנס', nis(r.inc)], ['שכר דירה וקבועות', nis(r.rent)], ['מעשר', nis(r.maaser)], ['קופת המחיה', nis(r.livAll)], ['הוצאות משתנות', nis(r.vari)]], cta: ['למסך החודש', '#month'], because: wk ? 'כי בחרת סיכום שבועי' : 'כי בחרת סיכום חודשי',
+      subject: wk ? `${name} עד עכשיו` : `הסיכום של ${name}`, text: [wk ? 'ככה נראה החודש עד עכשיו.' : `ככה נראה ${name}.`], facts: { income: ils(r.inc), out: ils(r.exp), saved: ils(r.save) } });
+  }
+  return { mails: out, waiting };
+}
+
+/** The hour she chose. The run starts 8 minutes before it. laterToday: her hour is still ahead today. */
+export function scheduleView(docs, now = new Date()) {
+  const m = /^(\d{2}):00$/.exec(settingsOf(docs).sendHour || ''), h = m && +m[1] >= 1 && +m[1] <= 23 ? +m[1] : 9, t = ilParts(now);
+  return { sendHour: p2(h) + ':00', cron: `CRON_TZ=${TZ} 52 ${h - 1} * * *`, laterToday: t.h * 60 + t.min < h * 60 - 20 };
+}
+
 /**
  * Safety guardrails the USER set. The agent cannot override them; record.mjs check-send enforces them again
- * right before sending. They say only whether sending is ALLOWED now, never what to do.
+ * right before sending. With a key: may this exact mail be sent now?
  */
-export function guardrails(docs, now = new Date(), account = {}) {
-  const s = settingsView(docs, account), h = historyView(docs, now);
+export function guardrails(docs, now = new Date(), account = {}, key = null) {
+  const s = settingsView(docs, account), v = mailsView(docs, now);
   const blocks = [];
   if (!s.emailAuto) blocks.push({ rule: 'emailAuto-off', why: 'השליחה האוטומטית כבויה בהגדרות' });
-  if (s.remindFreq === 'never') blocks.push({ rule: 'freq-never', why: 'תדירות התזכורות היא "אף פעם"' });
-  else if (h.daysSinceLastEmail != null && h.daysSinceLastEmail < s.maxOnceInDays) blocks.push({ rule: 'too-soon', why: `מייל נשלח לפני ${h.daysSinceLastEmail} ימים, והמשתמשת הרשתה לכל היותר פעם ב־${s.maxOnceInDays} ימים` });
-  if (s.quietShabbat && isShabbat(now)) blocks.push({ rule: 'shabbat', why: 'שבת, והמשתמשת ביקשה שקט בשבת' });
+  if (s.quietShabbat && isShabbat(now)) blocks.push({ rule: 'shabbat', why: 'שבת או חג, והמשתמשת ביקשה שקט' });
   if (!s.to) blocks.push({ rule: 'no-address', why: 'אין כתובת מייל תקינה בהגדרות' });
-  return { maySendNow: blocks.length === 0, blocks, to: s.to };
+  if (key && !v.mails.some(m => m.key === key)) blocks.push({ rule: 'not-due', why: 'המייל הזה כבר נשלח, או שההגדרות שלה לא מבקשות אותו עכשיו' });
+  return { maySendNow: blocks.length === 0 && v.mails.length > 0, blocks, waiting: v.waiting, to: s.to, mails: v.mails.map(m => ({ key: m.key, optional: m.optional })) };
 }
