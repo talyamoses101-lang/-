@@ -851,7 +851,7 @@ function vAgent(){
   const fmt=t=>{try{const d=new Date(t),n=dnum(new Date())-dnum(d);return(n===0?'היום':n===1?'אתמול':d.getDate()+'.'+(d.getMonth()+1))+', '+d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
   const RT={gentle:'תזכורת עדינה',end:'תזכורת לקראת סוף השנה',thanks:'מייל תודה',milestone:'אחוז מהמעשר',alert:'התראה על הוצאות',goal:'הגעה ליעד',report:'סיכום',none:'לא לשלוח'};
   const daysY=dnum(new Date(now.getFullYear(),11,31))-dnum(now),daysM=new Date(now.getFullYear(),now.getMonth()+1,0).getDate()-now.getDate();
-  const leftY=Math.max(0,D.owedY-D.givenY),lp=nowPct('living'),mp=nowPct('month'),Ma=mailOf('maaser'),Li=mailOf('living'),Mo=mailOf('month'),livL=c.livAll-c.living,net=c.inc-c.exp;
+  const leftY=Math.max(0,D.owedY-D.givenY),lp=nowPct('living'),mp=nowPct('month'),Ma=mailOf('maaser'),Li=mailOf('living'),Mo=mailOf('month'),net=c.inc-c.exp;
   const card=(k,i,n,at,ok,v,sub,w,rule)=>`<div class="w3 ${at?'at':''}"><div class="hd"><span class="t">${ic(i,20)} ${n}</span>${ok?`<span class="pill ${at?'warn':'mint'}">${ic(at?'alert':'check',13)} ${at?'כדאי לשים לב':'בסדר'}</span>`:'<span class="pill">אין נתונים</span>'}</div><div><div class="v num">${v}</div><div class="small mute">${sub}</div></div><div class="meter"><i style="width:${Math.max(0,Math.min(100,w))}%"></i></div><div class="rule"><span>${mailOf(k).on?rule:'בלי מיילים'}</span><button class="tgl ${mailOf(k).on?'on':''}" data-mon="${k}" role="switch" aria-checked="${!!mailOf(k).on}" aria-label="מיילים על ${n}"></button></div></div>`;
   const stepRule=m=>m.steps.length?'מייל ב־'+pList(m.steps):'לא נבחר אחוז';
   const{out,wait}=dueMails();out.sort((a,b)=>!!a.opt-!!b.opt);const N=out[0],x=N&&sample(N.k,N.p,N),more=['goals','report'].map(k=>MT.find(t=>t.k===k)).map(t=>t.n+': '+(mailOf(t.k).on?'פעיל':'כבוי')).join(' · ');
@@ -863,7 +863,7 @@ function vAgent(){
    <span class="mpill">${on?'שליחת מיילים פעילה':'שליחת מיילים כבויה'}<button class="tgl ${on?'on':''}" data-tset="emailAuto" role="switch" aria-checked="${on}" aria-label="שליחת מיילים"></button></span></div>
   <div class="watch">
    ${card('maaser','heart','מעשר '+D.y,D.owedY&&leftY>=.5&&daysY<=14,D.owedY,ils(leftY),D.owedY&&leftY<.5?'כל המעשר של השנה נתרם':'נשאר לתרום · '+daysY+' ימים לסוף השנה',nowPct('maaser'),{week:'תזכורת כל שבוע','2weeks':'תזכורת כל שבועיים',month:'תזכורת פעם בחודש'}[Ma.freq]||stepRule(Ma))}
-   ${card('living','wallet','קופת המחיה',c.livAll>0&&lp>=Math.min(90,...Li.steps),c.livAll>0,ils(livL),c.livAll?'נשארו מ־'+ils(c.livAll)+' · עוד '+daysM+' ימים בחודש':'עוד לא נכנס כסף לקופה ב'+mn,lp,stepRule(Li))}
+   ${card('living','wallet','קופת המחיה',c.livAll>0&&lp>=Math.min(90,...Li.steps),c.livAll>0,ils(wBalance()),c.livAll?'יתרה בקופה · ב'+mn+' יצאו '+ils(c.living)+' מתוך '+ils(c.livAll)+' שנכנסו':'יתרה בקופה · עוד לא נכנס כסף ב'+mn,lp,stepRule(Li))}
    ${card('month','cal','הוצאות מול הכנסה',net<0,c.inc>0||c.exp>0,(net>0?'+':'')+ils(net),'נכנס '+ils(c.inc)+' · יצא '+ils(c.exp),c.inc?mp:c.exp?100:0,stepRule(Mo))}
   </div>
   <p class="small mute" style="margin:12px 2px 0">${more}. <a href="#settings">לבחור על מה, כמה ובאילו אחוזים</a></p>

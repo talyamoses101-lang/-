@@ -12,12 +12,14 @@ async function token(over = {}) {
   const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', privateKey, new TextEncoder().encode(h + '.' + p));
   return h + '.' + p + '.' + b64u(sig);
 }
-let geminiBody = null, rejectLevels = false, hang = false, tries = [], busy = 0, urls = [];
+let hangFirst = false, failNet = false, geminiBody = null, rejectLevels = false, hang = false, tries = [], busy = 0, urls = [];
 const fetchFn = async (url, init) => {
   if (url.includes('jwk')) return new Response(JSON.stringify({ keys: [jwk] }));
   geminiBody = JSON.parse(init.body); urls.push(url.split('/models/')[1].split(':')[0]);
   if (busy > 0) { busy--; return new Response('{}', { status: 503 }); }
   const t = geminiBody.generationConfig.thinkingConfig; tries.push(t ? JSON.stringify(t) : 'none');
+  if (failNet) return Promise.reject(new TypeError('Network connection lost'));
+  if (hangFirst && /flash-latest:/.test(url)) { return new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(new Error('aborted')))); }
   if (hang) return new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(new Error('aborted'))));
   if (rejectLevels && t && t.thinkingLevel) return new Response('{}', { status: 400 });
   assert.equal(init.headers['x-goog-api-key'], 'KEY');
@@ -58,8 +60,12 @@ tries = []; rejectLevels = true; r = await call(await token(), ask);
 assert.equal(r.status, 200); assert.deepEqual(tries.at(-1), '{"thinkingBudget":0}', 'older models get thinkingBudget 0');
 rejectLevels = false;
 const realTimeout = AbortSignal.timeout; AbortSignal.timeout = () => { const c = new AbortController(); setTimeout(() => c.abort(), 50); return c.signal; };
-hang = true; r = await call(await token(), ask); hang = false; AbortSignal.timeout = realTimeout;
+hang = true; r = await call(await token(), ask); hang = false;
 assert.equal(r.status, 504, 'a slow answer stops with a clear message');
+urls = []; hangFirst = true; r = await call(await token(), ask); hangFirst = false; AbortSignal.timeout = realTimeout;
+assert.equal(r.status, 200, 'a hung model is skipped for the lite one'); assert.deepEqual(urls, ['gemini-flash-latest', 'gemini-flash-lite-latest']);
+failNet = true; r = await call(await token(), ask); failNet = false;
+assert.equal(r.status, 502, 'a network error says so'); assert.match((await r.json()).error, /לא הצלחתי להגיע/);
 urls = []; busy = 1; r = await call(await token(), ask);
 assert.equal(r.status, 200, 'busy once, then answers'); assert.deepEqual(urls, ['gemini-flash-latest', 'gemini-flash-latest']);
 urls = []; busy = 2; r = await call(await token(), ask);

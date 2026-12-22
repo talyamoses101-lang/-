@@ -89,31 +89,39 @@ export default {
     // Short answers don't need the model to "think" first: thinking is slow and eats the answer's length.
     // Newer models take thinkingLevel, older ones thinkingBudget; a model that knows neither gets none (400 -> next).
     const thinking = [{ thinkingLevel: 'minimal' }, { thinkingLevel: 'low' }, { thinkingBudget: 0 }, null];
+    // One slow model must not use up all the time: each call gets at most 12s, then the next model is tried.
     const deadline = Date.now() + 25000;
-    let r;
-    try {
-      models: for (const model of models) {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-        for (let attempt = 0; attempt < 2; attempt++) {
-          for (const t of thinking) {
-            const body = t ? { ...base, generationConfig: { ...base.generationConfig, thinkingConfig: t } } : base;
-            r = await fetchFn(url, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
-              body: JSON.stringify(body),
-              signal: AbortSignal.timeout(Math.max(1000, deadline - Date.now())),
-            });
-            if (r.status !== 400) break;
-          }
-          if (r.ok || r.status === 429) break models;
-          if (r.status === 404 || deadline - Date.now() < 5000) break;
-          if (r.status >= 500 && attempt === 0) { await new Promise(res => setTimeout(res, 800)); continue; }
-          break;
-        }
+    let r, lastErr = null;
+    const call = async (url, body) => {
+      const signal = AbortSignal.timeout(Math.max(1000, Math.min(12000, deadline - Date.now())));
+      try {
+        return await fetchFn(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
+          body: JSON.stringify(body),
+          signal,
+        });
+      } catch (e) {
+        lastErr = e;
+        return { ok: false, status: signal.aborted ? 'timeout' : 'network' };
       }
-    } catch (e) {
-      return reply(504, { error: 'היועץ לקח יותר מדי זמן לענות. נסי שוב, אולי עם שאלה קצרה יותר.' }, h);
+    };
+    models: for (const model of models) {
+      if (deadline - Date.now() < 3000) break;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        for (const t of thinking) {
+          r = await call(url, t ? { ...base, generationConfig: { ...base.generationConfig, thinkingConfig: t } } : base);
+          if (r.status !== 400) break;
+        }
+        if (r.ok || r.status === 429) break models;
+        if (r.status === 404 || r.status === 'timeout' || deadline - Date.now() < 5000) break;
+        if ((r.status === 'network' || r.status >= 500) && attempt === 0) { await new Promise(res => setTimeout(res, 800)); continue; }
+        break;
+      }
     }
+    if (!r || r.status === 'timeout') return reply(504, { error: 'היועץ לקח יותר מדי זמן לענות. נסי שוב, אולי עם שאלה קצרה יותר.' }, h);
+    if (r.status === 'network') return reply(502, { error: 'לא הצלחתי להגיע ל־Gemini (' + String((lastErr && (lastErr.name + ': ' + lastErr.message)) || '').slice(0, 120) + ')' }, h);
     if (r.status === 503 || r.status === 500) return reply(503, { error: 'Gemini עמוס כרגע. נסי שוב בעוד דקה.' }, h);
     if (r.status === 429) return reply(429, { error: 'הגעת למכסת השאלות החינמית לעכשיו. נסי שוב בעוד כמה דקות.' }, h);
     if (!r.ok) return reply(502, { error: 'Gemini לא ענה (' + r.status + ')' }, h);
