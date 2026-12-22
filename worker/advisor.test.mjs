@@ -12,10 +12,13 @@ async function token(over = {}) {
   const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', privateKey, new TextEncoder().encode(h + '.' + p));
   return h + '.' + p + '.' + b64u(sig);
 }
-let geminiBody = null;
+let geminiBody = null, rejectLevels = false, hang = false, tries = [];
 const fetchFn = async (url, init) => {
   if (url.includes('jwk')) return new Response(JSON.stringify({ keys: [jwk] }));
   geminiBody = JSON.parse(init.body);
+  const t = geminiBody.generationConfig.thinkingConfig; tries.push(t ? JSON.stringify(t) : 'none');
+  if (hang) return new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(new Error('aborted'))));
+  if (rejectLevels && t && t.thinkingLevel) return new Response('{}', { status: 400 });
   assert.equal(init.headers['x-goog-api-key'], 'KEY');
   return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'החודש חסכת ₪900.' }] } }] }));
 };
@@ -48,4 +51,12 @@ assert.equal((await call(await token(), { summary: {}, messages: [] })).status, 
 assert.equal((await call(await token(), ask, ORIGIN, {})).status, 500, 'no key');
 const opt = await worker.fetch(new Request('https://w.example/', { method: 'OPTIONS', headers: { Origin: ORIGIN } }), {}, {}, fetchFn);
 assert.equal(opt.status, 204);
+tries = []; await call(await token(), ask);
+assert.deepEqual(tries, ['{"thinkingLevel":"minimal"}'], 'thinking is turned down on the first try');
+tries = []; rejectLevels = true; r = await call(await token(), ask);
+assert.equal(r.status, 200); assert.deepEqual(tries.at(-1), '{"thinkingBudget":0}', 'older models get thinkingBudget 0');
+rejectLevels = false;
+const realTimeout = AbortSignal.timeout; AbortSignal.timeout = () => { const c = new AbortController(); setTimeout(() => c.abort(), 50); return c.signal; };
+hang = true; r = await call(await token(), ask); hang = false; AbortSignal.timeout = realTimeout;
+assert.equal(r.status, 504, 'a slow answer stops with a clear message');
 console.log('worker tests passed');

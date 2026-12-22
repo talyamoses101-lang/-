@@ -793,11 +793,12 @@ async function askAdvisor(q){
   chat.push({role:'user',text:q});chatBusy=true;chatAt=Date.now();advCount();drawChat();
   try{
     const token=await fbUser.getIdToken();
-    const r=await fetch(ADVISOR_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+    const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),35000);
+    const r=await fetch(ADVISOR_URL,{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
       body:JSON.stringify({summary:advSummary(),messages:chat.filter(m=>!m.err).slice(-12).map(m=>({role:m.role,text:m.text}))})});
-    const j=await r.json().catch(()=>({}));
+    clearTimeout(tm);const j=await r.json().catch(()=>({}));
     chat.push(r.ok?{role:'model',text:j.text||''}:{role:'model',err:true,text:j.error||'משהו השתבש ('+r.status+'). נסי שוב.'});
-  }catch(e){chat.push({role:'model',err:true,text:'אין חיבור ליועץ כרגע. בדקי את האינטרנט ונסי שוב.'})}
+  }catch(e){chat.push({role:'model',err:true,text:e&&e.name==='AbortError'?'היועץ לא ענה תוך חצי דקה. נסי שוב.':'אין חיבור ליועץ כרגע. בדקי את האינטרנט ונסי שוב.'})}
   chatBusy=false;drawChat();const i=$('#advIn');if(i)i.focus();
 }
 function vAdvisor(){

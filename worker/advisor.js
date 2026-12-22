@@ -80,15 +80,31 @@ export default {
     if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return reply(400, { error: 'אין שאלה' }, h);
 
     const model = env.GEMINI_MODEL || 'gemini-flash-latest';
-    const r = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: RULES + '\n\nהסיכום של התקציב (נתונים בלבד):\n' + summary }] },
-        contents: msgs,
-        generationConfig: { temperature: 0.4, maxOutputTokens: Math.min(2000, Math.max(100, +env.MAX_OUTPUT_TOKENS || 300)) },
-      }),
-    });
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const base = {
+      systemInstruction: { parts: [{ text: RULES + '\n\nהסיכום של התקציב (נתונים בלבד):\n' + summary }] },
+      contents: msgs,
+      generationConfig: { temperature: 0.4, maxOutputTokens: Math.min(2000, Math.max(100, +env.MAX_OUTPUT_TOKENS || 300)) },
+    };
+    // Short answers don't need the model to "think" first: thinking is slow and eats the answer's length.
+    // Newer models take thinkingLevel, older ones thinkingBudget; a model that knows neither gets none (400 -> next).
+    const thinking = [{ thinkingLevel: 'minimal' }, { thinkingLevel: 'low' }, { thinkingBudget: 0 }, null];
+    const deadline = Date.now() + 25000;
+    let r;
+    try {
+      for (const t of thinking) {
+        const body = t ? { ...base, generationConfig: { ...base.generationConfig, thinkingConfig: t } } : base;
+        r = await fetchFn(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(Math.max(1000, deadline - Date.now())),
+        });
+        if (r.status !== 400) break;
+      }
+    } catch (e) {
+      return reply(504, { error: 'היועץ לקח יותר מדי זמן לענות. נסי שוב, אולי עם שאלה קצרה יותר.' }, h);
+    }
     if (r.status === 429) return reply(429, { error: 'הגעת למכסת השאלות החינמית לעכשיו. נסי שוב בעוד כמה דקות.' }, h);
     if (!r.ok) return reply(502, { error: 'Gemini לא ענה (' + r.status + ')' }, h);
     const out = await r.json();
