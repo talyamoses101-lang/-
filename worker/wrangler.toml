@@ -1,0 +1,8 @@
+name = "budget-advisor"
+main = "advisor.js"
+compatibility_date = "2026-12-01"
+
+# Secret (not in this file): GEMINI_KEY  ->  wrangler secret put GEMINI_KEY
+# Optional variables (Cloudflare dashboard -> Settings -> Variables):
+#   ALLOWED_UIDS  comma-separated Firebase user ids allowed to use the advisor
+#   GEMINI_MODEL  default "gemini-flash-latest"

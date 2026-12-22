@@ -203,8 +203,10 @@ label>span{position:relative;display:block}label>span b{position:absolute;inset-
 .ava{width:40px;height:40px;border-radius:12px;background:var(--mintSoft);color:var(--greenInk);display:grid;place-items:center;flex:none}
 .msgs{min-height:260px;padding:20px;display:flex;flex-direction:column;gap:12px;background:var(--soft)}
 .b{max-width:88%;padding:12px 16px;border-radius:18px;font-size:15px}
+.b.me{align-self:flex-start;background:var(--mintSoft);color:var(--ink);border-end-start-radius:6px}
 .b.bot{align-self:flex-end;background:var(--card);border:1px solid var(--line);border-end-end-radius:6px}
-.chat .chips{padding:12px 20px 0!important}
+.chat .chips{padding:12px 20px 0!important;display:flex;flex-wrap:wrap;gap:8px}
+.msgs{max-height:460px;overflow-y:auto}.b.err{border-color:var(--bad);color:var(--bad)}
 .chip{font-size:13px;border-radius:999px;padding:6px 12px;min-height:34px;background:var(--card);color:var(--ink);border-color:var(--line)}
 .inp{display:flex;gap:10px;padding:12px 20px 18px}
 .opt2{display:flex;justify-content:space-between;gap:10px;padding:6px 10px!important;border-radius:8px;color:var(--mute)}
@@ -347,7 +349,9 @@ bulb:'<path d="M9 18h6M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.6
 clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'};
 const ic=(n,s=18)=>`<svg class="li" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IP[n]||''}</svg>`;
 document.querySelectorAll('[data-ic]').forEach(e=>e.insertAdjacentHTML('afterbegin',ic(e.dataset.ic,e.tagName==='BUTTON'?20:16)));
-const NAV=[['month','cal','החודש'],['wallet','wallet','קופת המחיה'],['goals','target','יעדי חיסכון'],['donate','heart','תרומות'],['year','chart','סיכום שנתי'],0,['advisor','chat','יועץ','בקרוב'],['agent','mail','סוכן תזכורות'],['settings','sliders','הגדרות']];
+/* Budget advisor: the address of the Cloudflare Worker (worker/advisor.js). Empty = the advisor shows "בקרוב". */
+const ADVISOR_URL='';
+const NAV=[['month','cal','החודש'],['wallet','wallet','קופת המחיה'],['goals','target','יעדי חיסכון'],['donate','heart','תרומות'],['year','chart','סיכום שנתי'],0,['advisor','chat','יועץ',ADVISOR_URL?'':'בקרוב'],['agent','mail','סוכן תזכורות'],['settings','sliders','הגדרות']];
 $('#tabs').innerHTML=NAV.map(n=>n?`<a href="#${n[0]}" data-v="${n[0]}"><span class="ei">${ic(n[1],20)}</span>${n[2]}${n[3]?`<span class="new">${n[3]}</span>`:''}</a>`:'<div class="sep" role="separator"></div>').join('');
 const TITLES=Object.fromEntries(NAV.filter(Boolean).map(n=>[n[0],n[2]]));
 function menu(open){document.body.classList.toggle('menu',open);$('#scrim').hidden=!open;$('#menuBtn').setAttribute('aria-expanded',open);if(open)($('#tabs a.on')||$('#tabs a')).focus();else if(matchMedia('(max-width:900px)').matches)$('#menuBtn').focus()}
@@ -743,6 +747,43 @@ function vAgent(){
    :'<div class="empty">הסוכן עוד לא רץ. כל בדיקה שלו תופיע כאן: מה החליט, למה, ואם נשלח מייל.</div>'}
   </div></section>`;
 }
+let chat=[],chatBusy=false;
+const r0=v=>Math.round(+v||0);
+function advSummary(){
+  const keys=Object.keys(S.months).filter(k=>k<=cur&&(calc(k).inc>0||calc(k).exp>0)).sort().slice(-6);
+  const months=keys.map(k=>{const c=calc(k),byCat={};
+    c.m.items.filter(i=>i.kind==='living').forEach(i=>{const n=String(i.cat||'אחר').slice(0,40);byCat[n]=r0((byCat[n]||0)+ +i.amt)});
+    return{month:k,name:label(k),salary:r0(c.salary),oneTimeIncome:r0(c.extra),totalIncome:r0(c.inc),rentAndFixed:r0(c.rent),maaser:r0(c.maaser),
+      toLivingFund:r0(c.livAll),variableExpensesTotal:r0(c.vari),leftToSave:r0(c.save),livingFundSpentByCategory:byCat}});
+  const{saved,avg}=totals();let pool=Math.max(saved,0);
+  const goals=(S.settings.goals||[]).map(g=>{const t=+g.target||0,have=g.paid?t:Math.min(pool,t);pool-=Math.min(pool,t);return{name:String(g.name||'').slice(0,60),target:r0(t),paid:!!g.paid,savedSoFar:r0(have)}});
+  const d=donSum();
+  return{today:todayStr,viewingMonth:label(cur),maaserPercent:+S.settings.maaserPct||0,months,
+    livingFund:{balanceNow:r0(wBalance()),categories:(S.settings.cats||[]).map(c=>String(c).slice(0,40))},
+    savings:{totalSaved:r0(saved),averagePerMonth:r0(avg),goalsInOrder:goals},
+    maaser:{setAsideTotal:r0(d.need),donatedTotal:r0(d.given),leftToDonate:r0(d.left)}};
+}
+const fmtBot=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
+function drawChat(){const box=$('#msgs');if(!box)return;
+  box.innerHTML=`<div class="b bot">היי! אפשר לשאול אותי כל שאלה על התקציב שלך, ואענה לפי הנתונים שלך. אני לא משנה כלום באתר, רק מסבירה ומציעה.</div>`+
+   chat.map(m=>`<div class="b ${m.role==='user'?'me':'bot'}${m.err?' err':''}">${m.role==='user'?esc(m.text):fmtBot(m.text)}</div>`).join('')+
+   (chatBusy?'<div class="b bot mute" aria-live="polite">היועץ חושב…</div>':'');
+  box.scrollTop=box.scrollHeight;
+  const b=$('#advSend');if(b)b.disabled=chatBusy;
+}
+async function askAdvisor(q){
+  q=String(q||'').trim().slice(0,1000);if(!q||chatBusy)return;
+  if(!ADVISOR_URL||mode!=='fb'||!fbUser)return;
+  chat.push({role:'user',text:q});chatBusy=true;drawChat();
+  try{
+    const token=await fbUser.getIdToken();
+    const r=await fetch(ADVISOR_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+      body:JSON.stringify({summary:advSummary(),messages:chat.filter(m=>!m.err).slice(-12).map(m=>({role:m.role,text:m.text}))})});
+    const j=await r.json().catch(()=>({}));
+    chat.push(r.ok?{role:'model',text:j.text||''}:{role:'model',err:true,text:j.error||'משהו השתבש ('+r.status+'). נסי שוב.'});
+  }catch(e){chat.push({role:'model',err:true,text:'אין חיבור ליועץ כרגע. בדקי את האינטרנט ונסי שוב.'})}
+  chatBusy=false;drawChat();const i=$('#advIn');if(i)i.focus();
+}
 function vAdvisor(){
   const c=calc(cur),mn=label(cur).split(' ')[0],P=+S.settings.maaserPct||0;
   const E=[['שכר דירה וקבועות',c.rent,'var(--rent)','קבוע','הוצאה קבועה שמשתנה רק כשמחליפים חוזה.'],
@@ -752,22 +793,23 @@ function vAdvisor(){
    ['חיסכון ויעדים',Math.max(0,c.save),'var(--save)','מה שנשאר','הולך ליעדי החיסכון לפי הסדר.']];
   const base=Math.max(c.inc,c.exp)||1;
   return `<section class="band"><div class="wrap">
-  <div class="top"><div><div class="mute small">יועץ</div><h2>היועץ התקציבי שלי</h2></div><span class="pill warn">${ic('clock',14)} בקרוב</span></div>
+  <div class="top"><div><div class="mute small">יועץ</div><h2>היועץ התקציבי שלי</h2></div>${ADVISOR_URL?'':`<span class="pill warn">${ic('clock',14)} בקרוב</span>`}</div>
   <div class="cwrap">
    <div class="panel"><div class="phead"><h3>לאן הולך כל שקל ב${mn}</h3><span class="small mute">נכנס ${ils(c.inc)}</span></div>
     <div class="stackbar" role="img" aria-label="חלוקת ההכנסה">${E.map(e=>e[1]>0?`<i style="width:${e[1]/base*100}%;background:${e[2]}"></i>`:'').join('')}</div>
     <div>${E.map(e=>`<div class="er"><span class="sw" style="background:${e[2]};margin-top:5px"></span><div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>${e[0]}</b><span class="pill">${e[3]==='התחייבות קבועה'?ic('lock',13)+' ':''}${e[3]}</span></div><div class="small mute">${e[4]}</div></div><span class="num" style="text-align:left"><b>${ils(e[1])}</b><div class="small mute">${c.inc?Math.round(e[1]/c.inc*100)+'%':''}</div></span></div>`).join('')}</div>
-    <div class="note" style="margin-top:16px">${ic('bulb')}<span><b>מה היועץ יעשה כשיחובר:</b> יענה על שאלות על התקציב שלך, ישווה בין חודשים ויציע שינויים רק בחלקים שמתכננים מראש (קופת המחיה והחיסכון). הוא לא יגע במעשר, ולא יציע לקצץ בהוצאות המשתנות. כל הצעה תחכה לאישור שלך, ואפשר יהיה לבטל אותה.</span></div>
+    <div class="note" style="margin-top:16px">${ic('bulb')}<span><b>${ADVISOR_URL?'מה היועץ עושה':'מה היועץ יעשה כשיחובר'}:</b> עונה על שאלות על התקציב שלך, משווה בין חודשים ומציע רעיונות רק בחלקים שמתכננים מראש (קופת המחיה והחיסכון). הוא לא נוגע במעשר, לא מציע לקצץ בהוצאות המשתנות, ולא משנה שום דבר באתר: כל שינוי את עושה בעצמך.</span></div>
    </div>
    <aside class="chat panel" aria-label="צ׳אט עם היועץ">
-    <div class="chead"><span class="ava">${ic('bot',22)}</span><div><b>יועץ התקציב</b><div class="small mute">עוד לא מחובר</div></div></div>
-    <div class="msgs"><div class="b bot">היי! הצ׳אט עם היועץ עוד בבנייה. כשהוא יחובר, אפשר יהיה לשאול כאן שאלות על התקציב שלך, והוא יענה לפי הנתונים שלך בלבד.</div></div>
-    <div class="chips" style="padding:12px 0 0">${['השווה לחודש שעבר','מה קורה בקופת המחיה?','כמה נשאר לתרום?'].map(t=>`<button class="chip" disabled>${t}</button>`).join('')}</div>
-    <div class="inp"><input placeholder="הצ׳אט ייפתח בקרוב" disabled aria-label="שאלה ליועץ"><button disabled>${ic('send',16)} שליחה</button></div>
+    <div class="chead"><span class="ava">${ic('bot',22)}</span><div><b>יועץ התקציב</b><div class="small mute">${!ADVISOR_URL?'עוד לא מחובר':mode==='fb'?'עונה לפי הנתונים שלך · Gemini':'צריך להתחבר עם Google'}</div></div></div>
+    ${ADVISOR_URL&&mode==='fb'?`<div class="msgs" id="msgs" aria-live="polite"></div>
+    <div class="chips">${['השווי לחודש שעבר','מה קורה בקופת המחיה?','מתי אגיע ליעד הבא?','כמה נשאר לתרום?'].map(t=>`<button type="button" class="chip" data-askq="${t}">${t}</button>`).join('')}</div>
+    <form class="inp" id="advForm"><input id="advIn" maxlength="1000" autocomplete="off" placeholder="שאלי משהו על התקציב שלך" aria-label="שאלה ליועץ"><button id="advSend">${ic('send',16)} שליחה</button></form>
+    <p class="small mute" style="margin:0;padding:0 20px 16px">ליועץ נשלחים רק סיכומי מספרים, בלי ההערות שכתבת. התשובות יכולות לטעות, אז כדאי לבדוק מול המספרים באתר.</p>`
+    :`<div class="msgs"><div class="b bot">${!ADVISOR_URL?'היי! הצ׳אט עם היועץ עוד בבנייה. כשהוא יחובר, אפשר יהיה לשאול כאן שאלות על התקציב שלך, והוא יענה לפי הנתונים שלך בלבד.':'כדי לדבר עם היועץ צריך להתחבר עם Google. במצב ״בלי חשבון״ היועץ לא זמין.'}</div></div>
+    <div class="inp"><input placeholder="${!ADVISOR_URL?'הצ׳אט ייפתח בקרוב':'צריך להתחבר עם Google'}" disabled aria-label="שאלה ליועץ"><button disabled>${ic('send',16)} שליחה</button></div>`}
    </aside>
   </div>
-  <h3 style="margin:28px 0 12px">מה היועץ עשה</h3>
-  <div class="empty">היועץ עוד לא עשה שום דבר. כשהוא יציע או ישנה משהו, זה יופיע כאן עם הסבר ועם כפתור ״להחזיר כמו שהיה״.</div>
   </div></section>`;
 }
 
@@ -823,6 +865,7 @@ function render(){
   if(!ready)return;
   const f=document.activeElement&&document.activeElement.id;
   $('#view').innerHTML=VIEWS[r]();
+  if(r==='advisor')drawChat();
   if(f&&document.getElementById(f)&&document.getElementById(f).tagName==='INPUT'){const el=document.getElementById(f);el.focus();try{el.setSelectionRange(el.value.length,el.value.length)}catch(e){}}
 }
 const num=v=>v===''||v==null?null:Math.max(0,+v);
@@ -985,6 +1028,7 @@ document.addEventListener('keydown',e=>{
   if(e.target.id==='penIn'){if(e.key==='Enter')e.target.blur();if(e.key==='Escape'){e.stopPropagation();penEdit=null;render()}}
 });
 document.addEventListener('submit',e=>{
+  if(e.target.id==='advForm'){e.preventDefault();const i=$('#advIn');const q=i.value;i.value='';askAdvisor(q);return}
   e.preventDefault();
   const id=e.target.id;
   if(id==='varF'){const amt=num($('#vAmt').value);if(!amt)return;const was=e.target.dataset.id;
@@ -1004,6 +1048,7 @@ document.addEventListener('submit',e=>{
 document.addEventListener('click',e=>{
   const b=e.target.closest('button,a');if(!b)return;
   if(b.hasAttribute('data-close')){closeDlg();return}
+  if(b.dataset.askq){askAdvisor(b.dataset.askq);return}
   if(b.id==='gLogin'){login();return}
   if(b.id==='noAcct'){initLegacy();return}
   if(b.hasAttribute('data-xopen'))xDlg();
