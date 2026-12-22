@@ -33,6 +33,12 @@ assert.equal(r.status, 200); assert.equal((await r.json()).text, 'החודש ח�
 assert.match(geminiBody.systemInstruction.parts[0].text, /מעשר כספים הוא התחייבות חובה/);
 assert.match(geminiBody.systemInstruction.parts[0].text, /"month":"דצמבר"/);
 assert.equal(r.headers.get('Access-Control-Allow-Origin'), ORIGIN);
+assert.equal(geminiBody.generationConfig.maxOutputTokens, 500, 'default answer length');
+await call(await token(), ask, ORIGIN, { GEMINI_KEY: 'KEY', MAX_OUTPUT_TOKENS: '300' });
+assert.equal(geminiBody.generationConfig.maxOutputTokens, 300, 'answer length from variable');
+await call(await token(), { summary: {}, messages: Array.from({ length: 30 }, (_, i) => ({ role: i % 2 ? 'model' : 'user', text: 'x'.repeat(5000) })).concat([{ role: 'user', text: 'q' }]) });
+assert.equal(geminiBody.contents.length, 10, 'only the last 10 messages are sent');
+assert.ok(geminiBody.contents.every(c => c.parts[0].text.length <= 1000), 'long messages are cut');
 
 assert.equal((await call('nope', ask)).status, 401, 'no token');
 assert.equal((await call(await token(), ask, 'https://evil.example')).status, 403, 'other site');

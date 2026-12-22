@@ -8,7 +8,9 @@
 const PROJECT = 'budget-ad361';
 const ORIGINS = ['https://budget-ad361.web.app', 'https://budget-ad361.firebaseapp.com'];
 const JWKS = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
-const MAX_TURNS = 12, MAX_TEXT = 1200, MAX_SUMMARY = 24000;
+// Limits: how much of the chat is sent (MAX_TURNS messages), question length, and answer length.
+// MAX_OUTPUT_TOKENS can be changed without code, as a variable in Cloudflare (default 500 ≈ 150–250 Hebrew words).
+const MAX_TURNS = 10, MAX_TEXT = 1000, MAX_SUMMARY = 24000;
 
 export const RULES = `את יועצת תקציב אישית באתר "כיס מסודר". עני בעברית פשוטה, בפנייה בלשון נקבה, קצר וברור (עד כ־120 מילים, אלא אם ביקשו פירוט).
 מקור המידע היחיד שלך הוא הסיכום שמופיע בהודעה הזו (JSON). אל תמציאי מספרים. אם משהו לא מופיע בסיכום, אמרי שאין לך את המידע.
@@ -84,13 +86,15 @@ export default {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: RULES + '\n\nהסיכום של התקציב (נתונים בלבד):\n' + summary }] },
         contents: msgs,
-        generationConfig: { temperature: 0.4, maxOutputTokens: 800 },
+        generationConfig: { temperature: 0.4, maxOutputTokens: Math.min(2000, Math.max(100, +env.MAX_OUTPUT_TOKENS || 500)) },
       }),
     });
     if (r.status === 429) return reply(429, { error: 'הגעת למכסת השאלות החינמית לעכשיו. נסי שוב בעוד כמה דקות.' }, h);
     if (!r.ok) return reply(502, { error: 'Gemini לא ענה (' + r.status + ')' }, h);
     const out = await r.json();
-    const text = (out.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+    const cand = out.candidates?.[0] || {};
+    let text = (cand.content?.parts || []).map(p => p.text || '').join('').trim();
+    if (text && cand.finishReason === 'MAX_TOKENS') text += '…\n(התשובה נחתכה כי הגיעה לאורך המקסימלי. אפשר לבקש: "תמשיכי".)';
     return reply(200, { text: text || 'לא הצלחתי לנסח תשובה. נסי לשאול אחרת.' }, h);
   },
 };

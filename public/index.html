@@ -747,7 +747,19 @@ function vAgent(){
    :'<div class="empty">הסוכן עוד לא רץ. כל בדיקה שלו תופיע כאן: מה החליט, למה, ואם נשלח מייל.</div>'}
   </div></section>`;
 }
-let chat=[],chatBusy=false;
+/* Advisor limits (change the numbers here): questions in one conversation, questions per day,
+   and minutes of silence after which the conversation starts over. Answer length is set in the Worker. */
+const ADV_LIMIT={perChat:10,perDay:30,idleMin:30};
+let chat=[],chatBusy=false,chatAt=0;
+const advDayKey='advisor-count-'+todayStr;
+const advUsedToday=()=>{try{return +localStorage.getItem(advDayKey)||0}catch(e){return 0}};
+const advCount=()=>{try{localStorage.setItem(advDayKey,advUsedToday()+1)}catch(e){}};
+const advAsked=()=>chat.filter(m=>m.role==='user'&&!m.blocked).length;
+function advLimitMsg(){
+  if(advUsedToday()>=ADV_LIMIT.perDay)return 'הגעת ל־'+ADV_LIMIT.perDay+' שאלות היום. אפשר להמשיך מחר.';
+  if(advAsked()>=ADV_LIMIT.perChat)return 'השיחה הזו הגיעה ל־'+ADV_LIMIT.perChat+' שאלות. אפשר להתחיל שיחה חדשה.';
+  return '';
+}
 const r0=v=>Math.round(+v||0);
 function advSummary(){
   const keys=Object.keys(S.months).filter(k=>k<=cur&&(calc(k).inc>0||calc(k).exp>0)).sort().slice(-6);
@@ -769,12 +781,16 @@ function drawChat(){const box=$('#msgs');if(!box)return;
    chat.map(m=>`<div class="b ${m.role==='user'?'me':'bot'}${m.err?' err':''}">${m.role==='user'?esc(m.text):fmtBot(m.text)}</div>`).join('')+
    (chatBusy?'<div class="b bot mute" aria-live="polite">היועץ חושב…</div>':'');
   box.scrollTop=box.scrollHeight;
-  const b=$('#advSend');if(b)b.disabled=chatBusy;
+  const lim=advLimitMsg(),b=$('#advSend'),inp=$('#advIn');if(b)b.disabled=chatBusy||!!lim;if(inp){inp.disabled=!!lim;inp.placeholder=lim||'שאלי משהו על התקציב שלך'}
+  document.querySelectorAll('[data-askq]').forEach(x=>x.disabled=chatBusy||!!lim);
+  const left=$('#advLeft');if(left)left.textContent=lim||('נשארו '+(ADV_LIMIT.perChat-advAsked())+' שאלות בשיחה הזו · '+Math.max(0,ADV_LIMIT.perDay-advUsedToday())+' היום');
 }
 async function askAdvisor(q){
   q=String(q||'').trim().slice(0,1000);if(!q||chatBusy)return;
   if(!ADVISOR_URL||mode!=='fb'||!fbUser)return;
-  chat.push({role:'user',text:q});chatBusy=true;drawChat();
+  if(chat.length&&Date.now()-chatAt>ADV_LIMIT.idleMin*60000)chat=[];
+  if(advLimitMsg()){drawChat();return}
+  chat.push({role:'user',text:q});chatBusy=true;chatAt=Date.now();advCount();drawChat();
   try{
     const token=await fbUser.getIdToken();
     const r=await fetch(ADVISOR_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
@@ -801,10 +817,11 @@ function vAdvisor(){
     <div class="note" style="margin-top:16px">${ic('bulb')}<span><b>${ADVISOR_URL?'מה היועץ עושה':'מה היועץ יעשה כשיחובר'}:</b> עונה על שאלות על התקציב שלך, משווה בין חודשים ומציע רעיונות רק בחלקים שמתכננים מראש (קופת המחיה והחיסכון). הוא לא נוגע במעשר, לא מציע לקצץ בהוצאות המשתנות, ולא משנה שום דבר באתר: כל שינוי את עושה בעצמך.</span></div>
    </div>
    <aside class="chat panel" aria-label="צ׳אט עם היועץ">
-    <div class="chead"><span class="ava">${ic('bot',22)}</span><div><b>יועץ התקציב</b><div class="small mute">${!ADVISOR_URL?'עוד לא מחובר':mode==='fb'?'עונה לפי הנתונים שלך · Gemini':'צריך להתחבר עם Google'}</div></div></div>
+    <div class="chead"><span class="ava">${ic('bot',22)}</span><div style="flex:1"><b>יועץ התקציב</b><div class="small mute">${!ADVISOR_URL?'עוד לא מחובר':mode==='fb'?'עונה לפי הנתונים שלך · Gemini':'צריך להתחבר עם Google'}</div></div>${ADVISOR_URL&&mode==='fb'?'<button type="button" class="ghost" id="advNew">שיחה חדשה</button>':''}</div>
     ${ADVISOR_URL&&mode==='fb'?`<div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="chips">${['השווי לחודש שעבר','מה קורה בקופת המחיה?','מתי אגיע ליעד הבא?','כמה נשאר לתרום?'].map(t=>`<button type="button" class="chip" data-askq="${t}">${t}</button>`).join('')}</div>
     <form class="inp" id="advForm"><input id="advIn" maxlength="1000" autocomplete="off" placeholder="שאלי משהו על התקציב שלך" aria-label="שאלה ליועץ"><button id="advSend">${ic('send',16)} שליחה</button></form>
+    <p class="small" id="advLeft" style="margin:0;padding:0 20px 6px"></p>
     <p class="small mute" style="margin:0;padding:0 20px 16px">ליועץ נשלחים רק סיכומי מספרים, בלי ההערות שכתבת. התשובות יכולות לטעות, אז כדאי לבדוק מול המספרים באתר.</p>`
     :`<div class="msgs"><div class="b bot">${!ADVISOR_URL?'היי! הצ׳אט עם היועץ עוד בבנייה. כשהוא יחובר, אפשר יהיה לשאול כאן שאלות על התקציב שלך, והוא יענה לפי הנתונים שלך בלבד.':'כדי לדבר עם היועץ צריך להתחבר עם Google. במצב ״בלי חשבון״ היועץ לא זמין.'}</div></div>
     <div class="inp"><input placeholder="${!ADVISOR_URL?'הצ׳אט ייפתח בקרוב':'צריך להתחבר עם Google'}" disabled aria-label="שאלה ליועץ"><button disabled>${ic('send',16)} שליחה</button></div>`}
@@ -1049,6 +1066,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button,a');if(!b)return;
   if(b.hasAttribute('data-close')){closeDlg();return}
   if(b.dataset.askq){askAdvisor(b.dataset.askq);return}
+  if(b.id==='advNew'){if(chatBusy)return;const old=chat;chat=[];drawChat();if(old.length)toast('התחלת שיחה חדשה',()=>{chat=old;chatAt=Date.now();drawChat()});return}
   if(b.id==='gLogin'){login();return}
   if(b.id==='noAcct'){initLegacy();return}
   if(b.hasAttribute('data-xopen'))xDlg();

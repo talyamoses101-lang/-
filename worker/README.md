@@ -18,9 +18,16 @@
    - `GEMINI_KEY` מסוג **Secret**: המפתח מסעיף 1.
    - `ALLOWED_UIDS` מסוג Text (מומלץ): ה־User UID שלך מ־Firebase Console ← Authentication ← Users. כך רק את יכולה להשתמש ביועץ.
    - `GEMINI_MODEL` (לא חובה): ברירת המחדל `gemini-flash-latest`.
+   - `MAX_OUTPUT_TOKENS` (לא חובה): האורך המקסימלי של תשובה. ברירת מחדל 500 (בערך 150–250 מילים בעברית).
 4. מעתיקים את כתובת ה־Worker (`https://budget-advisor.….workers.dev`) ושמים אותה ב־`ADVISOR_URL` ב־`public/index.html`.
 
 עם wrangler: `cd worker && npx wrangler deploy && npx wrangler secret put GEMINI_KEY`.
+
+## הגבלות
+- **אורך תשובה:** `MAX_OUTPUT_TOKENS` ב־Worker (ברירת מחדל 500). תשובה שנחתכה מסומנת, ואפשר לבקש "תמשיכי".
+- **כמה מהשיחה נשלח:** רק 10 ההודעות האחרונות, וכל הודעה עד 1,000 תווים.
+- **באתר** (`ADV_LIMIT` ב־`public/index.html`): עד 10 שאלות בשיחה, עד 30 שאלות ביום, ואחרי 30 דקות בלי שאלה השיחה מתחילה מחדש. יש כפתור "שיחה חדשה".
+- המכסה של Gemini עצמו (במסלול החינמי) היא גבול נוסף: כשמגיעים אליו, היועץ מבקש לנסות שוב מאוחר יותר. לא נגבה כסף.
 
 ## בדיקות
 `node worker/advisor.test.mjs`: בודק טוקן (חתימה, פרויקט, תוקף), מקור הבקשה, `ALLOWED_UIDS` ושהכללים נשלחים, בלי רשת.
