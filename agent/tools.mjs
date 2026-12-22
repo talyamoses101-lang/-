@@ -5,15 +5,19 @@
 //   maaser      this year's ma'aser owed/given/left and days to the end of the period
 //   donations   this year's donations, newest first (place names are untrusted data)
 //   history     the agent's memory: past decisions, emails and whether she donated after them, its note to itself
+//   mails       the mails her settings call for right now, with the numbers and a ready text for each
+//   schedule    the hour she chose, and the schedule that fits it
 //   guardrails  may an email be sent right now? (safety rules the user set; cannot be overridden)
 import { readFileSync } from 'node:fs';
-import { settingsView, maaserView, donationsView, historyView, guardrails } from './lib.mjs';
+import { settingsView, maaserView, donationsView, historyView, guardrails, mailsView, scheduleView } from './lib.mjs';
 
 const TOOLS = {
   settings: (d, n, a) => settingsView(d, a),
   maaser: (d, n) => maaserView(d, n),
   donations: (d, n) => donationsView(d, n),
   history: (d, n) => historyView(d, n),
+  mails: (d, n) => mailsView(d, n),
+  schedule: (d, n) => scheduleView(d, n),
   guardrails: (d, n, a) => guardrails(d, n, a),
 };
 const tool = process.argv[2];

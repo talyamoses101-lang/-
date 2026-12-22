@@ -40,14 +40,14 @@ export async function whichUser(auth) {
   throw new Error('Set BUDGET_UID or BUDGET_EMAIL');
 }
 
-// Read only what the agent needs: settings, month docs, agent-log. Never the living-fund screens' logic.
+// Read only what the agent needs: settings, month docs, agent-log.
 export async function readDocs(db, uid) {
   const snap = await db.collection('users').doc(uid).collection('budget').get();
-  const docs = { settings: {}, months: {}, log: { entries: [], lastRun: null } };
+  const docs = { settings: {}, months: {}, log: { entries: [], lastRun: null, sent: {} } };
   snap.forEach(d => {
     const v = d.data(), k = d.id;
     if (k === 'settings') docs.settings = v;
-    else if (k === 'agent-log') docs.log = { entries: v.entries || [], lastRun: v.lastRun || null };
+    else if (k === 'agent-log') docs.log = { entries: v.entries || [], lastRun: v.lastRun || null, sent: v.sent || {} };
     else if (k.startsWith('m-')) docs.months[k.slice(2)] = v;
   });
   return docs;
