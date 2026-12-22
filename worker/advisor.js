@@ -9,10 +9,10 @@ const PROJECT = 'budget-ad361';
 const ORIGINS = ['https://budget-ad361.web.app', 'https://budget-ad361.firebaseapp.com'];
 const JWKS = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 // Limits: how much of the chat is sent (MAX_TURNS messages), question length, and answer length.
-// MAX_OUTPUT_TOKENS can be changed without code, as a variable in Cloudflare (default 500 ≈ 150–250 Hebrew words).
+// MAX_OUTPUT_TOKENS can be changed without code, as a variable in Cloudflare (default 300; the rules ask for ~50 words, the cap leaves room for a requested detail).
 const MAX_TURNS = 10, MAX_TEXT = 1000, MAX_SUMMARY = 24000;
 
-export const RULES = `את יועצת תקציב אישית באתר "כיס מסודר". עני בעברית פשוטה, בפנייה בלשון נקבה, קצר וברור (עד כ־120 מילים, אלא אם ביקשו פירוט).
+export const RULES = `את יועצת תקציב אישית באתר "כיס מסודר". עני בעברית פשוטה, בפנייה בלשון נקבה, קצרצר: משפט עד שלושה משפטים (עד כ־50 מילים), בלי הקדמות ובלי רשימות ארוכות. רק אם ביקשו פירוט, אפשר עד כ־120 מילים.
 מקור המידע היחיד שלך הוא הסיכום שמופיע בהודעה הזו (JSON). אל תמציאי מספרים. אם משהו לא מופיע בסיכום, אמרי שאין לך את המידע.
 כללים קבועים שאסור לשנות:
 1. מעשר כספים הוא התחייבות חובה שהמשתמשת בחרה. אל תציעי להקטין, לדחות או לבטל אותו, ואל תקשרי אותו לקופת המחיה או לחיסכון.
@@ -86,7 +86,7 @@ export default {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: RULES + '\n\nהסיכום של התקציב (נתונים בלבד):\n' + summary }] },
         contents: msgs,
-        generationConfig: { temperature: 0.4, maxOutputTokens: Math.min(2000, Math.max(100, +env.MAX_OUTPUT_TOKENS || 500)) },
+        generationConfig: { temperature: 0.4, maxOutputTokens: Math.min(2000, Math.max(100, +env.MAX_OUTPUT_TOKENS || 300)) },
       }),
     });
     if (r.status === 429) return reply(429, { error: 'הגעת למכסת השאלות החינמית לעכשיו. נסי שוב בעוד כמה דקות.' }, h);
