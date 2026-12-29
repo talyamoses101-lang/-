@@ -382,7 +382,7 @@ document.querySelectorAll('[data-ic]').forEach(e=>e.insertAdjacentHTML('afterbeg
 /* Budget advisor: the address of the Cloudflare Worker (worker/advisor.js). Empty = the advisor shows "בקרוב". */
 const ADVISOR_URL='https://budget-advisor.talyamoses101.workers.dev/';
 const NAV=[['month','cal','החודש'],['wallet','wallet','קופת המחיה'],['goals','target','יעדי חיסכון'],['donate','heart','תרומות'],['year','chart','סיכום שנתי'],0,['advisor','chat','יועץ',ADVISOR_URL?'':'בקרוב'],['agent','bell','סוכן התראות'],['settings','sliders','הגדרות']];
-$('#tabs').innerHTML=NAV.map(n=>n?`<a href="#${n[0]}" data-v="${n[0]}"><span class="ei">${ic(n[1],20)}</span>${n[2]}${n[3]?`<span class="new">${n[3]}</span>`:''}</a>`:'<div class="sep" role="separator"></div>').join('');
+$('#tabs').innerHTML=NAV.map(n=>n?`<a href="#${n[0]}" data-v="${n[0]}"><span class="ei">${ic(n[1],20)}</span>${n[2]}${n[3]?`<span class="new">${n[3]}</span>`:''}${n[0]==='agent'?'<span class="new" id="navDraft" hidden>לאישור</span>':''}</a>`:'<div class="sep" role="separator"></div>').join('');
 const TITLES=Object.fromEntries(NAV.filter(Boolean).map(n=>[n[0],n[2]]));
 function menu(open){document.body.classList.toggle('menu',open);$('#scrim').hidden=!open;$('#menuBtn').setAttribute('aria-expanded',open);if(open)($('#tabs a.on')||$('#tabs a')).focus();else if(matchMedia('(max-width:900px)').matches)$('#menuBtn').focus()}
 $('#menuBtn').onclick=()=>menu(true);$('#menuX').onclick=()=>menu(false);$('#scrim').onclick=()=>menu(false);
@@ -434,7 +434,7 @@ const FB_V='13.4.0';
 const FB_CFG={apiKey:"AIzaSyAGrRKfcBAvjn31FEwmRNH9lEuqWQdYkdY",authDomain:"budget-ad361.firebaseapp.com",projectId:"budget-ad361",storageBucket:"budget-ad361.firebasestorage.app",messagingSenderId:"342415085863",appId:"1:342415085863:web:4325cd252b6763ee241902"};
 let fb=null,fbUser=null,mode='';
 function applyDoc(v){v=JSON.parse(JSON.stringify(v||{}));const k=v._k;delete v._k;
-  if(k==='settings')Object.assign(S.settings,v);else if(k==='agent-log')S.log={entries:v.entries||[],lastRun:v.lastRun||null,sent:v.sent||{}};else if(k&&k.startsWith('m-'))S.months[k.slice(2)]={items:[],shifts:[],maaser:true,income:null,rent:null,...v};}
+  if(k==='settings')Object.assign(S.settings,v);else if(k==='agent-log')S.log={...v,entries:v.entries||[],lastRun:v.lastRun||null,sent:v.sent||{}};else if(k&&k.startsWith('m-'))S.months[k.slice(2)]={items:[],shifts:[],maaser:true,income:null,rent:null,...v};}
 const FB_ERR={'auth/unauthorized-domain':'הכתובת של האתר עוד לא מאושרת ב־Firebase. צריך להוסיף אותה ב־Authentication ← Settings ← Authorized domains.','auth/operation-not-allowed':'ההתחברות עם Google עוד לא הופעלה ב־Firebase (Authentication ← Sign-in method).','auth/network-request-failed':'אין חיבור לאינטרנט. נסי שוב.','permission-denied':'Firebase חסם את הגישה לנתונים. בדקי שהדבקת את חוקי האבטחה (Rules) ב־Firestore.'};
 function showLogin(err){
   ready=false;mode='';$('#acct').style.display='none';setStatus('לא מחוברת');setWho('אורחת');
@@ -697,7 +697,7 @@ const mailTo=()=>S.settings.emailTo||(fbUser&&fbUser.email)||'';
 const typedTo=()=>!fbUser||!!(S.settings.emailTo&&S.settings.emailTo!==fbUser.email);
 /* ---------- mail choices ----------
    settings.mail: {maaser:{on,freq,steps,end,skip:{y,s}}, living:{on,steps}, month:{on,steps}, goals:{on,skip:[ids]}, report:{on,every}, hold:{key:at}}
-   steps are percents. skip: what had already happened when she turned it on, so no mail comes for it. hold: mails she chose not to send.
+   steps are percents. skip: what had already happened when she turned it on, so no mail comes for it. hold: mails she chose not to send. ok: drafts of the agent she approved, {key:at}. hold['cal:DATE']: a reminder she hid.
    How many mails is chosen only inside each topic; there is no general limit.
    The rules of what is due are the same as mailsView() in agent/lib.mjs. Change both together. */
 const MT=[
@@ -761,7 +761,10 @@ function dueMails(){
     if(s===100)out.push({key:b+100,k:'maaser',p:100});
     else if(M.end&&!full&&days<=14&&!done[b+'end']&&!old.some(e=>e.route==='end'&&inY(e)))out.push({key:b+'end',k:'maaser',p:'end'});
     else if(s)out.push({key:b+s,k:'maaser',p:s});
-    else if(every&&!full){if(since!=null&&since<every)wait={k:'maaser',p:null,inDays:every-since};else out.push({key:'maaser:remind',k:'maaser',p:null,opt:true})}
+    else if(every&&!full){if(since!=null&&since<every)wait={k:'maaser',p:null,inDays:every-since};else{
+      // The agent's draft (agent-log.draft) counts for a week, until a later ma'aser mail or refusal, and while the amount left is the same.
+      const d=L.draft,ok=d&&d.key==='maaser:remind'&&d.at>(last||'')&&Date.now()-new Date(d.at)<7*864e5&&Math.abs((+d.left||0)-left)<1,yes=ok&&String(((S.settings.mail||{}).ok||{})[d.key]||'')>d.at;
+      out.push({key:'maaser:remind',k:'maaser',p:null,opt:!yes,...(ok?{draft:yes?'approved':'pending',words:{subject:String(d.subject||''),paragraphs:(d.paragraphs||[]).map(String)}}:{})})}}
   }
   for(const k of['living','month']){const m=mailOf(k),pc=nowPct(k);if(!m.on||!(k==='living'?c.livAll:c.inc))continue;const s=step(m.steps,pc,handled(k+':'+thisKey+':'));if(s)out.push({key:k+':'+thisKey+':'+s,k,p:s})}
   const G=mailOf('goals');if(G.on){const g=goalList().find(g=>g.hit&&!done['goal:'+g.id]&&!(G.skip||[]).includes(g.id));if(g)out.push({key:'goal:'+g.id,k:'goals',g})}
@@ -793,9 +796,9 @@ function sample(k,p,m){
 function pvDlg(k,p,due){
   const t=MT.find(x=>x.k===k),m=mailOf(k),st=due?[]:[...(k==='maaser'&&m.freq!=='never'?[null]:[]),...(k==='maaser'&&m.end?['end']:[]),...(t.q?m.steps:[])];
   if(t.q&&!st.length&&!due)st.push(t.o[t.o.length-1]);
-  if(t.q&&p===undefined)p=st[0];const x=sample(k,p,due);
+  if(t.q&&p===undefined)p=st[0];const x=sample(k,p,due);if(due&&due.words){x.s=due.words.subject;x.b=due.words.paragraphs.map(w=>`<p>${esc(w)}</p>`).join('')}
   openDlg(`<h3 id="dlgT" style="margin-top:0">${due?'המייל הבא':'דוגמה למייל'}: ${t.n}</h3>${x.eg?'<p class="small mute" style="margin:0">עוד אין נתונים, אז המספרים כאן הם לדוגמה.</p>':''}${st.length>1?`<div class="pvs">${st.map(s=>`<button data-pv="${k}" data-pp="${s??''}" class="${s===p?'on':''}">${s==null?'תזכורת קבועה':s==='end'?'לפני סוף השנה':s+'%'}</button>`).join('')}</div>`:''}
-   <div class="mail" style="margin-top:12px"><div class="mrow"><span class="mute">נושא:</span><b>${esc(x.s)}</b></div><div class="mbody"><div class="hero2 num">${x.h}</div><div class="mute">${esc(x.c)}</div>${x.b}<span class="mcta">${t.go}</span><div class="small mute" style="border-top:1px solid var(--line);padding-top:10px">המייל נשלח ${x.w}. אפשר לשנות או לעצור בהגדרות.</div></div></div>${due?'<p class="small mute" style="margin:10px 0 0">הסוכן כותב את המילים בעצמו, אז הנוסח יכול להיות קצת אחר. המספרים יהיו לפי הנתונים ביום השליחה.</p>':''}
+   <div class="mail" style="margin-top:12px"><div class="mrow"><span class="mute">נושא:</span><b>${esc(x.s)}</b></div><div class="mbody"><div class="hero2 num">${x.h}</div><div class="mute">${esc(x.c)}</div>${x.b}<span class="mcta">${t.go}</span><div class="small mute" style="border-top:1px solid var(--line);padding-top:10px">המייל נשלח ${x.w}. אפשר לשנות או לעצור בהגדרות.</div></div></div>${due&&due.words?'<p class="small mute" style="margin:10px 0 0">זה הנוסח שיישלח, מילה במילה.</p>':due?'<p class="small mute" style="margin:10px 0 0">הסוכן כותב את המילים בעצמו, אז הנוסח יכול להיות קצת אחר. המספרים יהיו לפי הנתונים ביום השליחה.</p>':''}
    <div class="acts2"><button class="ghost" data-close autofocus>סגירה</button></div>`)}
 function vSettings(){
   const st=S.settings,P=+st.maaserPct||0,on=!!st.emailAuto,lines=MT.map(t=>mailLine(t.k)).filter(Boolean);
@@ -830,9 +833,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   else if(d.ownopen){ownFor=d.ownopen;render();$('#ownP').focus()}
   else if(d.ownok)addOwn(d.ownok);
   else if(d.pv)pvDlg(d.pv,d.pp===undefined?undefined:d.pp===''?null:d.pp==='end'?'end':+d.pp)
-  else if('nextpv'in d){const o=dueMails().out,n=o.find(m=>!m.opt)||o[0];if(n)pvDlg(n.k,n.p,n)}
+  else if('nextpv'in d){const o=dueMails().out.filter(m=>m.draft!=='pending'),n=o.find(m=>!m.opt)||o[0];if(n)pvDlg(n.k,n.p,n)}
   else if(d.hold){const old=S.settings.mail,at=new Date().toISOString(),y=new Date(Date.now()-400*864e5).toISOString();
     editSet(s=>{const h=Object.fromEntries(Object.entries((s.mail||{}).hold||{}).filter(([k,v])=>k.startsWith('goal:')||v>y));s.mail={...(s.mail||{}),hold:{...h,[d.hold]:at}}});toast('המייל הזה לא יישלח',()=>editSet(s=>s.mail=old))}
+  else if(d.draftok){const old=S.settings.mail;editSet(s=>s.mail={...(s.mail||{}),ok:{...((s.mail||{}).ok||{}),[d.draftok]:new Date().toISOString()}});toast(S.settings.emailAuto?'אושר. המייל יישלח '+nextRun():'אושר. המייל יישלח אחרי שתפעילי את שליחת המיילים',()=>editSet(s=>s.mail=old))}
+  else if(d.calx){const old=S.settings.mail;editSet(s=>s.mail={...(s.mail||{}),hold:{...((s.mail||{}).hold||{}),['cal:'+d.calx]:new Date().toISOString()}});toast('התזכורת הוסתרה',()=>editSet(s=>s.mail=old))}
   else if('logall'in d){logAll=!logAll;render()}});
 function emailToggle(){
   const st=S.settings;
@@ -845,6 +850,17 @@ function emailToggle(){
 }
 function stopMail(){editSet(s=>{s.emailAuto=false;s.emailOffAt=new Date().toISOString()});toast('השליחה האוטומטית נעצרה. שום מייל לא יישלח.',()=>editSet(s=>s.emailAuto=true))}
 
+/* The reminder the agent set (agent-log.cal), as reminderOf() in agent/lib.mjs. The link opens her own calendar with the event filled in. */
+function agentRem(){const c=S.log&&S.log.cal,D=donSum();return c&&/^\d{4}-\d{2}-\d{2}$/.test(c.date||'')&&c.date>=todayStr&&D.owedY-D.givenY>=.5&&!((S.settings.mail||{}).hold||{})['cal:'+c.date]?c:null}
+function calLink(date){const d=date.replace(/-/g,''),h=String(parseInt(S.settings.sendHour||'09:00',10)||9).padStart(2,'0');
+  return 'https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:'לתרום את יתרת המעשר',dates:`${d}T${h}0000/${d}T${h}1500`,ctz:'Asia/Jerusalem',details:'לרשום תרומה: https://budget-ad361.web.app/#donate'})}
+function remCard(c){const D=donSum(),a=c.date.split('-');
+  return `<div class="panel nextm" style="border-color:var(--green)"><span class="ic3">${ic('bell',22)}</span><div><b>תזכורת ${c.date===todayStr?'להיום':'ל־'+(+a[2])+'.'+(+a[1])}: לתרום את יתרת המעשר</b><div class="small mute">נשארו ${ils(D.owedY-D.givenY)}. הסוכן קבע את המועד.</div></div><a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(calLink(c.date))}">הוספה ליומן שלי</a><button class="ghost" data-calx="${esc(c.date)}">להסתיר</button></div>`}
+/* The agent's draft: approve it (it goes out at the next daily run, in these words) or refuse it (counts as "don't send"). */
+function draftCard(d){
+  return `<div class="panel" style="margin-top:14px;border-color:var(--green)"><div class="hd" style="display:flex;gap:12px;align-items:center"><span class="ic3">${ic('pen',22)}</span><div><b>הסוכן הכין טיוטה ומחכה לאישור שלך</b><div class="small mute">בלי אישור היא לא תישלח.</div></div></div>
+   <div class="mail" style="margin-top:14px"><div class="mrow"><span class="mute">נושא:</span><b>${esc(d.words.subject)}</b></div><div class="mbody">${d.words.paragraphs.map(w=>`<p style="margin:0 0 8px">${esc(w)}</p>`).join('')}</div></div>
+   <div class="acts2"><button data-draftok="${esc(d.key)}">לאשר ולשלוח</button><button class="ghost" data-hold="${esc(d.key)}">לא לשלוח</button></div></div>`}
 let logAll=false;
 function vAgent(){
   const st=S.settings,on=!!st.emailAuto,L=[...((S.log&&S.log.entries)||[])].sort((a,b)=>(b.at||'').localeCompare(a.at||'')),D=donSum(),c=calc(thisKey),mn=HM[now.getMonth()];
@@ -854,12 +870,14 @@ function vAgent(){
   const leftY=Math.max(0,D.owedY-D.givenY),lp=nowPct('living'),mp=nowPct('month'),Ma=mailOf('maaser'),Li=mailOf('living'),Mo=mailOf('month'),net=c.inc-c.exp;
   const card=(k,i,n,at,ok,v,sub,w,rule)=>`<div class="w3 ${at?'at':''}"><div class="hd"><span class="t">${ic(i,20)} ${n}</span>${ok?`<span class="pill ${at?'warn':'mint'}">${ic(at?'alert':'check',13)} ${at?'כדאי לשים לב':'בסדר'}</span>`:'<span class="pill">אין נתונים</span>'}</div><div><div class="v num">${v}</div><div class="small mute">${sub}</div></div><div class="meter"><i style="width:${Math.max(0,Math.min(100,w))}%"></i></div><div class="rule"><span>${mailOf(k).on?rule:'בלי מיילים'}</span><button class="tgl ${mailOf(k).on?'on':''}" data-mon="${k}" role="switch" aria-checked="${!!mailOf(k).on}" aria-label="מיילים על ${n}"></button></div></div>`;
   const stepRule=m=>m.steps.length?'מייל ב־'+pList(m.steps):'לא נבחר אחוז';
-  const{out,wait}=dueMails();out.sort((a,b)=>!!a.opt-!!b.opt);const N=out[0],x=N&&sample(N.k,N.p,N),more=['goals','report'].map(k=>MT.find(t=>t.k===k)).map(t=>t.n+': '+(mailOf(t.k).on?'פעיל':'כבוי')).join(' · ');
+  const{out,wait}=dueMails();out.sort((a,b)=>!!a.opt-!!b.opt);const Dr=out.find(m=>m.draft==='pending');if(Dr)out.splice(out.indexOf(Dr),1);const N=out[0],x=N&&sample(N.k,N.p,N),plan=S.log&&S.log.next&&S.log.next.date>todayStr?S.log.next:null,more=['goals','report'].map(k=>MT.find(t=>t.k===k)).map(t=>t.n+': '+(mailOf(t.k).on?'פעיל':'כבוי')).join(' · ');
+  if(N&&N.words)x.s=N.words.subject;
+  const day=t=>{const a=String(t).split('-');return(+a[2])+'.'+(+a[1])};
   const next=!on?`<div><b>שליחת המיילים כבויה</b><div class="small mute">${N?'כשתפעילי, המייל הראשון יהיה: ״'+esc(x.s)+'״':'שום מייל לא יישלח עד שתפעילי.'}</div></div>${N?`<button class="ghost" data-nextpv>${ic('mail',16)} לראות את המייל</button>`:''}`
-   :N?`<div><b>המייל הבא: ״${esc(x.s)}״</b><div class="small mute">${N.opt?'הסוכן יחליט '+nextRun()+' אם זה זמן טוב לשלוח':'יישלח '+nextRun()}, ${x.w}${out.length>1?'. ועוד '+(out.length===2?'מייל אחד שמחכה':(out.length-1)+' מיילים שמחכים'):''}.</div></div><button class="ghost" data-nextpv>${ic('mail',16)} לראות את המייל</button><button class="ghost" data-hold="${esc(N.key)}">לא לשלוח</button>`
-   :`<div><b>אין מייל שמחכה</b><div class="small mute">${wait?'תזכורת המעשר הבאה אפשרית בעוד '+(wait.inDays===1?'יום':wait.inDays===2?'יומיים':wait.inDays+' ימים')+'.':'הסוכן ימשיך לבדוק פעם ביום.'}</div></div>`;
+   :N?`<div><b>המייל הבא: ״${esc(x.s)}״</b><div class="small mute">${N.opt?'הסוכן יחליט '+(plan?'ב־'+day(plan.date):nextRun())+' אם זה זמן טוב לשלוח':'יישלח '+nextRun()}, ${N.draft?'כי אישרת את הטיוטה':x.w}${out.length>1?'. ועוד '+(out.length===2?'מייל אחד שמחכה':(out.length-1)+' מיילים שמחכים'):''}.</div></div><button class="ghost" data-nextpv>${ic('mail',16)} לראות את המייל</button><button class="ghost" data-hold="${esc(N.key)}">לא לשלוח</button>`
+   :`<div><b>${Dr?'אין מייל אחר שמחכה':'אין מייל שמחכה'}</b><div class="small mute">${wait?'תזכורת המעשר הבאה אפשרית בעוד '+(wait.inDays===1?'יום':wait.inDays===2?'יומיים':wait.inDays+' ימים')+'.':'הסוכן ימשיך לבדוק פעם ביום.'}</div></div>`;
   return `<section class="band"><div class="wrap">
-  <div class="top"><div><h2>סוכן התראות</h2><p class="mute small" style="margin:6px 0 0">בודק פעם ביום ושולח מייל רק כשיש סיבה.${S.log&&S.log.lastRun?' בדיקה אחרונה: '+esc(fmt(S.log.lastRun))+'.':' הסוכן עוד לא רץ בחשבון הזה.'}</p></div>
+  <div class="top"><div><h2>סוכן התראות</h2><p class="mute small" style="margin:6px 0 0">בודק פעם ביום ופועל רק כשיש סיבה.${S.log&&S.log.lastRun?' בדיקה אחרונה: '+esc(fmt(S.log.lastRun))+'.':' הסוכן עוד לא רץ בחשבון הזה.'}</p></div>
    <span class="mpill">${on?'שליחת מיילים פעילה':'שליחת מיילים כבויה'}<button class="tgl ${on?'on':''}" data-tset="emailAuto" role="switch" aria-checked="${on}" aria-label="שליחת מיילים"></button></span></div>
   <div class="watch">
    ${card('maaser','heart','מעשר '+D.y,D.owedY&&leftY>=.5&&daysY<=14,D.owedY,ils(leftY),D.owedY&&leftY<.5?'כל המעשר של השנה נתרם':'נשאר לתרום · '+daysY+' ימים לסוף השנה',nowPct('maaser'),{week:'תזכורת כל שבוע','2weeks':'תזכורת כל שבועיים',month:'תזכורת פעם בחודש'}[Ma.freq]||stepRule(Ma))}
@@ -867,9 +885,11 @@ function vAgent(){
    ${card('month','cal','הוצאות מול הכנסה',net<0,c.inc>0||c.exp>0,(net>0?'+':'')+ils(net),'נכנס '+ils(c.inc)+' · יצא '+ils(c.exp),c.inc?mp:c.exp?100:0,stepRule(Mo))}
   </div>
   <p class="small mute" style="margin:12px 2px 0">${more}. <a href="#settings">לבחור על מה, כמה ובאילו אחוזים</a></p>
+  ${Dr?draftCard(Dr):''}${agentRem()?remCard(agentRem()):''}
   <div class="panel nextm"><span class="ic3 ${N&&on?'w':''}">${ic(on?'mail':'pause',22)}</span>${next}</div>
+  ${on&&plan?`<div class="panel nextm"><span class="ic3">${ic('cal',22)}</span><div><b>הסוכן קבע לבדוק שוב ב־${day(plan.date)}</b><div class="small mute">${esc(plan.why||'')}${plan.why?' ':''}אם משהו ישתנה לפני כן, הוא יבדוק קודם.</div></div></div>`:''}
   <div class="phead" style="margin:30px 0 12px"><h3 style="margin:0">מה הסוכן עשה</h3>${L.length>3?`<button class="ghost" data-logall style="min-height:40px">${logAll?'להציג פחות':'לכל היומן'}</button>`:''}</div>
-  ${L.length?`<div class="log">${(logAll?L:L.slice(0,3)).map(e=>`<div class="li2"><span class="ic3">${ic(e.status==='sent'?'mail':'pause',20)}</span><div><b>${e.status==='sent'?'נשלח: '+esc(e.subject||'מייל'):e.status==='stopped'?'המייל נעצר לפני השליחה':'לא נשלח מייל'}</b>${e.status==='sent'&&RT[e.route]?`<div class="why2">${RT[e.route]}</div>`:''}<details class="small mute" style="margin-top:2px"><summary>למה?</summary><div>${esc(e.why||'לא נרשמה סיבה.')}</div>${e.to?`<div>נשלח אל ${esc(e.to)}</div>`:''}${(e.considered||[]).map(c=>`<div><b>נשקל:</b> ${RT[c.route]||esc(c.route||'')}. ${esc(c.reason||'')}</div>`).join('')}${e.plan?`<div><b>הערה לבדיקה הבאה:</b> ${esc(e.plan)}</div>`:''}</details></div><span class="small mute when">${esc(fmt(e.at))}</span></div>`).join('')}</div>`
+  ${L.length?`<div class="log">${(logAll?L:L.slice(0,3)).map(e=>`<div class="li2"><span class="ic3">${ic(e.status==='sent'?'mail':e.action==='draft'?'pen':e.action==='reminder'?'bell':'pause',20)}</span><div><b>${e.status==='sent'?'נשלח: '+esc(e.subject||'מייל'):e.status==='done'?(e.action==='reminder'?'נקבעה תזכורת: '+esc(e.subject||''):'הוכנה טיוטה לאישור: '+esc(e.subject||'')):e.status==='stopped'?'המייל נעצר לפני השליחה':'לא נשלח מייל'}</b>${e.status==='sent'&&RT[e.route]?`<div class="why2">${RT[e.route]}</div>`:''}<details class="small mute" style="margin-top:2px"><summary>למה?</summary><div>${esc(e.why||'לא נרשמה סיבה.')}</div>${e.to?`<div>נשלח אל ${esc(e.to)}</div>`:''}${(e.considered||[]).map(c=>`<div><b>נשקל:</b> ${RT[c.route]||esc(c.route||'')}. ${esc(c.reason||'')}</div>`).join('')}${e.plan?`<div><b>הערה לבדיקה הבאה:</b> ${esc(e.plan)}</div>`:''}</details></div><span class="small mute when">${esc(fmt(e.at))}</span></div>`).join('')}</div>`
    :'<div class="empty">הסוכן עוד לא רץ. כל בדיקה שלו תופיע כאן: מה החליט, למה, ואם נשלח מייל.</div>'}
   <p class="small mute" style="display:flex;gap:8px;align-items:center;margin:18px 0 0">${ic('lock',15)} המעשר נבדק לבד. מה שקורה בקופת המחיה או בהוצאות לא משנה אותו.</p>
   </div></section>`;
@@ -1007,6 +1027,7 @@ function render(){
   $('#mtitle').textContent=(TITLES[r]||'')+(monthly?' · '+(r==='year'?cur.slice(0,4):label(cur)):'');
   document.querySelectorAll('#tabs a').forEach(a=>{const on=a.dataset.v===r;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
   $('#fab').hidden=r==='advisor'||r==='settings'||!ready;
+  {const b=$('#navDraft'),r=ready&&agentRem(),d=ready&&dueMails().out.some(m=>m.draft==='pending');b.hidden=!d&&!(r&&r.date===todayStr);b.textContent=d?'לאישור':'תזכורת'}
   if(!ready)return;
   const f=document.activeElement&&document.activeElement.id;
   $('#view').innerHTML=VIEWS[r]();
