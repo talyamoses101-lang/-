@@ -20,7 +20,8 @@
   החישוב "איזה מייל מחכה" נמצא בשני מקומות, `dueMails()` באתר ו־`mailsView()` ב־`agent/lib.mjs`. משנים את שניהם יחד.
   `saveGoal` (% יעד חיסכון, 0 = אין), `alertPct` (ישן: סף התראה לקופת המחיה),
   `donGoal` (יעד תרומה חודשי ב־₪; הוסר מהממשק, היעד הוא יתרת המעשר. לא למחוק נתונים קיימים), `remindFreq` (ישן: `week`/`2weeks`/`month`/`never`), `quietShabbat`, `mailUnread` (false = לשלוח מייל גם על התראה שכבר נקראה באתר; חסר = לא לשלוח), `sendHour` (`"09:00"`),
-  `emailAuto` (שליחת מיילים אוטומטית, true/false), `emailTo`, `emailOnAt`/`emailOffAt` (מתי הודלק/כובה, ISO).
+  `agent` (false = היא כיבתה את ההצעות של הסוכן באתר; חסר = פעיל), `agentSeen` (מתי נכנסה למסך הסוכן, ISO; לפני זה הסוכן לא קורא נתונים של מי שאינה בעלת האתר ולא הפעילה מיילים). ההתראות וההצעות באתר לא תלויות ב־`emailAuto`: הפעמון מראה את כל הנושאים.
+  `emailAuto` (רק מיילים: שליחה אוטומטית, true/false), `emailTo`, `emailOnAt`/`emailOffAt` (מתי הודלק/כובה, ISO).
   `plans` (`{"YYYY-MM": {ok|no: המועד של ההצעה, at, income, living, save, over, put, prev}}` = הצעות לחודש שהיא אישרה או דחתה. `put` = הסכום לקופה כבר נרשם בחודש, `prev` = מה שהיה קודם, לחזרה אחורה), `planNote` (`{month, at, text}` = מה שכתבה ב״משהו השתנה״).
   `rate` ו־`deduct` נשארו מעמוד שעות העבודה שהוסר; לא למחוק אותם.
 - מסמך לכל חודש: `m-YYYY-MM` (`income`, `rent` (null = לפי ההגדרות), `maaser` (מתג החודש), `livIn`, `items`, `shifts`).
