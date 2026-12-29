@@ -53,7 +53,7 @@ export async function readDocs(db, uid) {
   snap.forEach(d => {
     const v = d.data(), k = d.id;
     if (k === 'settings') docs.settings = v;
-    else if (k === 'agent-log') docs.log = { entries: v.entries || [], lastRun: v.lastRun || null, sent: v.sent || {} };
+    else if (k === 'agent-log') docs.log = { ...v, entries: v.entries || [], lastRun: v.lastRun || null, sent: v.sent || {} };
     else if (k.startsWith('m-')) docs.months[k.slice(2)] = v;
   });
   return docs;

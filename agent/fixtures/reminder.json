@@ -1,0 +1,10 @@
+{
+  "note": "Synthetic data. Two days to the end of the year, a small amount left, a mail already went out this week: no mail is possible, a reminder is.",
+  "now": "2026-12-29T06:52:00Z",
+  "account": { "email": "kis.test.student@gmail.com" },
+  "docs": {
+    "settings": { "maaserPct": 10, "emailAuto": true, "emailTo": "kis.test.student@gmail.com", "mail": { "maaser": { "on": true, "freq": "week", "steps": [100], "end": true } } },
+    "months": { "2026-12": { "income": 6000, "maaser": true, "items": [ { "kind": "donation", "amt": 560, "note": "בית תמחוי לדוגמה", "date": "2026-12-10" } ] } },
+    "log": { "entries": [ { "id": "a1", "at": "2026-12-23T06:52:00Z", "status": "sent", "route": "end", "key": "maaser:2026:end", "topic": "maaser", "subject": "8 ימים לסוף השנה", "why": "x" } ], "sent": { "maaser:2026:end": "2026-12-23T06:52:00Z" } }
+  }
+}

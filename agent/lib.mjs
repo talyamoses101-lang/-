@@ -148,7 +148,9 @@ export function historyView(docs, now = new Date()) {
       const after = dons.filter(i => (i.date || '') >= d);
       return { at: e.at, route: e.route || null, subject: cleanText(e.subject, 120), donatedAfter: { count: after.length, amount: ils(after.reduce((s, i) => s + (+i.amt || 0), 0)) } };
     }),
-    recentDecisions: entries.slice(-6).map(e => ({ at: e.at, topic: e.topic || null, route: e.route || null, status: e.status, why: cleanText(e.why, 300) })),
+    reminder: (docs.log && docs.log.cal) || null, // the last reminder the agent set on the site
+    readOnSite: Object.entries((docs.settings?.mail || {}).seen || {}).map(([key, v]) => ({ key: cleanText(key, 60), at: v?.at || null })).sort((a, b) => (a.at || '').localeCompare(b.at || '')).slice(-6),
+    recentDecisions: entries.slice(-6).map(e => ({ at: e.at, action: e.action || (e.status === 'sent' ? 'mail' : 'wait'), topic: e.topic || null, route: e.route || null, status: e.status, why: cleanText(e.why, 300) })),
     noteFromLastRun: lastPlan ? { at: lastPlan.at, plan: cleanText(lastPlan.plan, 300) } : null,
   };
 }
@@ -188,14 +190,30 @@ export function stepDue(steps, pct, handled) {
   return h && !handled.some(s => s >= h) ? h : null;
 }
 
+export const DRAFT_DAYS = 7;
+/**
+ * The draft the agent left for her (agent-log.draft), if it still counts. It lapses after a week, when a ma'aser mail
+ * went out or was refused after it, and when the amount left changed, because then its words may be wrong.
+ */
+function draftState(docs, left, last, now) {
+  const d = (docs.log || {}).draft;
+  if (!d || d.key !== 'maaser:remind' || !(d.at > (last || '')) || now - new Date(d.at) >= DRAFT_DAYS * 864e5 || Math.abs((+d.left || 0) - left) >= 1) return null;
+  return { ...d, approved: String((((docs.settings || {}).mail || {}).ok || {})[d.key] || '') > d.at };
+}
+
+/** Notifications she already read on the site (settings.mail.seen). No mail goes out for them, unless she asked for both. */
+function seenOf(st) {
+  return st.mailUnread === false ? {} : Object.fromEntries(Object.entries((st.mail || {}).seen || {}).map(([k, v]) => [k, (v && v.at) || '']));
+}
+
 /**
  * The mails her settings call for right now, at most one per topic. Nothing here is a judgment call, except
  * 'maaser:remind': there the agent decides whether today is a good day (optional: true).
- * key marks a mail as done, so it goes out once: agent-log.sent[key], or settings.mail.hold[key] ("don't send" on the site).
+ * key marks a mail as done, so it goes out once: agent-log.sent[key], settings.mail.seen[key] (read on the site), or settings.mail.hold[key] ("don't send" on the site).
  */
 export function mailsView(docs, now = new Date()) {
   const st = settingsOf(docs), P = mailPrefs(st), t = ilParts(now), ym = `${t.y}-${p2(t.m)}`, today = dayNum(t);
-  const log = docs.log || {}, sent = log.sent || {}, hold = (st.mail || {}).hold || {};
+  const log = docs.log || {}, sent = log.sent || {}, hold = { ...seenOf(st), ...((st.mail || {}).hold || {}) };
   const done = { ...hold, ...sent };
   const handled = prefix => Object.keys(done).filter(k => k.startsWith(prefix)).map(k => +k.slice(prefix.length)).filter(n => n > 0);
   const old = (log.entries || []).filter(e => e.status === 'sent' && isMaaser(e) && !e.key); // before keys existed
@@ -218,7 +236,12 @@ export function mailsView(docs, now = new Date()) {
     else if (step) add(base + step, 'maaser', 'milestone', { ...card, because: `כי בחרת מייל כשתרמת ${step}% מהמעשר`, subject: `כבר תרמת ${Math.floor(pct)}% מהמעשר של ${m.year}`, text: [`השנה הפרשת ${nis(m.owed)} למעשר, וכבר תרמת ${nis(m.given)}. יפה מאוד!`] });
     else if (every && !full && m.owed) {
       if (since != null && since < every) waiting.push({ rule: 'too-soon', why: `מייל על המעשר נשלח לפני ${since} ימים, והמשתמשת בחרה תזכורת לכל היותר פעם ב־${every} ימים` });
-      else add('maaser:remind', 'maaser', 'gentle', { ...card, because: 'כי בחרת תזכורת קבועה על המעשר', subject: `נשארו ${nis(m.left)} מהמעשר של ${m.year}`, text: [`השנה הפרשת ${nis(m.owed)} למעשר, וכבר תרמת ${nis(m.given)}.`] }, { optional: true });
+      else {
+        // A draft waits for her answer on the site. Approved: it must go out, in exactly the words she saw.
+        const d = draftState(docs, m.left, last, now);
+        const extra = d ? { optional: !d.approved, draft: d.approved ? 'approved' : 'pending', words: { subject: d.subject, paragraphs: d.paragraphs } } : { optional: true };
+        add('maaser:remind', 'maaser', 'gentle', { ...card, because: 'כי בחרת תזכורת קבועה על המעשר', subject: `נשארו ${nis(m.left)} מהמעשר של ${m.year}`, text: [`השנה הפרשת ${nis(m.owed)} למעשר, וכבר תרמת ${nis(m.given)}.`] }, extra);
+      }
     }
   }
   const c = monthCalc(docs, ym), mn = HM[t.m - 1], daysLeft = new Date(Date.UTC(t.y, t.m, 0)).getUTCDate() - t.d;
@@ -246,6 +269,7 @@ export function mailsView(docs, now = new Date()) {
       rows: [['נכנס', nis(r.inc)], ['שכר דירה וקבועות', nis(r.rent)], ['מעשר', nis(r.maaser)], ['קופת המחיה', nis(r.livAll)], ['הוצאות משתנות', nis(r.vari)]], cta: ['למסך החודש', '#month'], because: wk ? 'כי בחרת סיכום שבועי' : 'כי בחרת סיכום חודשי',
       subject: wk ? `${name} עד עכשיו` : `הסיכום של ${name}`, text: [wk ? 'ככה נראה החודש עד עכשיו.' : `ככה נראה ${name}.`], facts: { income: ils(r.inc), out: ils(r.exp), saved: ils(r.save) } });
   }
+  for (const m of out) { const l = laterOf(docs, now, m); if (l) m.later = l; }
   return { mails: out, waiting };
 }
 
@@ -273,6 +297,104 @@ export function guardrails(docs, now = new Date(), account = {}, key = null) {
   if (s.quietShabbat && isShabbat(now)) blocks.push({ rule: 'shabbat', why: 'שבת או חג, והמשתמשת ביקשה שקט' });
   if (!s.to) blocks.push({ rule: 'no-address', why: 'אין כתובת מייל תקינה בהגדרות' });
   if (account.owner === false && sentToday(docs, now) >= DAILY_CAP) blocks.push({ rule: 'daily-cap', why: `כבר נשלחו היום ${DAILY_CAP} מיילים, המקסימום ליום` });
+  if (key && v.mails.some(m => m.key === key && m.draft === 'pending')) blocks.push({ rule: 'awaiting-approval', why: 'הטיוטה מחכה לאישור שלה באתר' });
   if (key && !v.mails.some(m => m.key === key)) blocks.push({ rule: 'not-due', why: 'המייל הזה כבר נשלח, או שההגדרות שלה לא מבקשות אותו עכשיו' });
-  return { maySendNow: blocks.length === 0 && v.mails.length > 0, blocks, waiting: v.waiting, to: s.to, mails: v.mails.map(m => ({ key: m.key, optional: m.optional })) };
+  return { maySendNow: blocks.length === 0 && v.mails.some(m => m.draft !== 'pending'), blocks, waiting: v.waiting, to: s.to, mails: v.mails.map(m => ({ key: m.key, optional: m.optional, ...(m.draft ? { draft: m.draft } : {}) })) };
+}
+
+const parseDay = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''), n = m && Date.UTC(+m[1], m[2] - 1, +m[3]) / 864e5; return m && dayStr(n) === s ? n : null; };
+const dayStr = n => new Date(n * 864e5).toISOString().slice(0, 10);
+
+/**
+ * The reminder the agent set (agent-log.cal): shown on the site until its date, with a link that adds it to her own
+ * calendar. Works for every user, because nothing is connected to anyone's calendar. She can hide it (hold['cal:DATE']).
+ */
+export function reminderOf(docs, now, left) {
+  const c = (docs.log || {}).cal, hold = (((docs.settings || {}).mail || {}).hold || {});
+  return c && parseDay(c.date) && c.date >= dayStr(dayNum(ilParts(now))) && left >= 0.5 && !hold['cal:' + c.date] ? c : null;
+}
+
+/** A Google Calendar link with the event filled in. Nothing is added until she presses Save there. */
+export function calendarLink(date, hour, text = LATER.maaser[0], page = LATER.maaser[1]) {
+  const d = date.replace(/-/g, ''), h = p2(+String(hour).slice(0, 2));
+  return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text, dates: `${d}T${h}0000/${d}T${h}1500`, ctz: TZ, details: 'https://budget-ad361.web.app/#' + page });
+}
+
+// "Add to calendar" in a mail or a notification: what the event says and which page it opens. Same as LATER on the site.
+export const LATER = { maaser: ['לתרום את יתרת המעשר', 'donate'], living: ['לעבור על קופת המחיה', 'wallet'], month: ['לעבור על ההוצאות של החודש', 'month'], report: ['לעבור על הסיכום', 'month'] };
+/** The link for one mail: the date the agent's reminder is set for, or else tomorrow (after Shabbat or a holiday if she wants quiet). */
+function laterOf(docs, now, mail) {
+  if (mail.route === 'thanks' || !LATER[mail.topic]) return null; // good news only: nothing to do later
+  const st = settingsOf(docs), hour = scheduleView(docs, now).sendHour, t = ilParts(now);
+  const rem = mail.topic === 'maaser' && reminderOf(docs, now, maaserView(docs, now).left);
+  let n = dayNum(t) + 1;
+  if (st.quietShabbat !== false) while (isHolyDay(n) || (isHolyDay(n + 1) && +hour.slice(0, 2) >= 15)) n++;
+  const date = rem ? rem.date : dayStr(n);
+  if (mail.topic === 'maaser' && date > `${t.y}-12-31`) return null; // too late for this year's ma'aser
+  return { date, link: calendarLink(date, hour, ...LATER[mail.topic]) };
+}
+
+/** May the agent set one ma'aser reminder for this date (YYYY-MM-DD)? Without a date: in general. */
+export const CAL_AHEAD = 14, CAL_GAP = 7;
+export function reminderView(docs, now = new Date(), account = {}, date = null) {
+  const s = settingsView(docs, account), m = maaserView(docs, now), today = dayNum(ilParts(now)), cal = (docs.log || {}).cal;
+  const maxDay = Math.min(today + CAL_AHEAD, today + m.daysToPeriodEnd), h = +scheduleView(docs, now).sendHour.slice(0, 2);
+  const blocks = [], stop = (rule, why) => blocks.push({ rule, why });
+  if (!s.emailAuto) stop('emailAuto-off', 'הסוכן כבוי בהגדרות');
+  if (s.quietShabbat && isShabbat(now)) stop('shabbat', 'שבת או חג, והמשתמשת ביקשה שקט');
+  if (!s.mail.maaser.on || s.mail.maaser.freq === 'never') stop('topic-off', 'היא לא רוצה תזכורות קבועות על המעשר');
+  if (m.left < 0.5) stop('nothing-left', 'אין מעשר שנשאר לתרום');
+  if (maxDay <= today) stop('period-over', 'היום הוא היום האחרון של השנה');
+  if (cal && (cal.date >= dayStr(today) || today - dayNum(ilParts(new Date(cal.at))) < CAL_GAP)) stop('has-reminder', `כבר יש תזכורת ל־${cal.date}, או שנקבעה אחת בשבוע האחרון`);
+  const held = Object.entries((docs.settings?.mail || {}).hold || {}).filter(([k]) => k.startsWith('maaser:')).map(([, at]) => at).sort().pop();
+  if (held && today - dayNum(ilParts(new Date(held))) < CAL_GAP) stop('held', 'היא ביקשה השבוע לא לשלוח תזכורת מעשר');
+  if (date != null) {
+    const n = parseDay(date);
+    if (n == null || n <= today || n > maxDay) stop('bad-date', `התאריך צריך להיות בין ${dayStr(today + 1)} ל־${dayStr(maxDay)}`);
+    else if (s.quietShabbat && (isHolyDay(n) || (isHolyDay(n + 1) && h >= 15))) stop('quiet-date', 'התאריך יוצא בשבת או בחג');
+  }
+  return { allowed: blocks.length === 0, blocks, from: dayStr(today + 1), to: dayStr(maxDay) };
+}
+
+/** What the agent may do right now. Every mail in `send` stands on its own: several can go out on the same day. */
+export function actionsView(docs, now = new Date(), account = {}) {
+  const v = mailsView(docs, now), g = guardrails(docs, now, account), remind = v.mails.find(m => m.key === 'maaser:remind');
+  const open = v.mails.filter(m => m.draft !== 'pending').map(m => m.key);
+  const draftWhy = g.blocks.length ? g.blocks[0].why : !remind ? 'תזכורת המעשר לא מחכה עכשיו' : remind.draft ? 'כבר יש טיוטה: ' + (remind.draft === 'approved' ? 'היא אושרה, אז שולחים אותה' : 'היא מחכה לתשובה') : null;
+  const { allowed, blocks, from, to } = reminderView(docs, now, account);
+  return {
+    send: { must: g.blocks.length ? [] : open.filter(k => !v.mails.find(m => m.key === k).optional), youDecide: g.blocks.length ? [] : open.filter(k => v.mails.find(m => m.key === k).optional), blocks: g.blocks, waiting: v.waiting },
+    draft: { allowed: !draftWhy, ...(draftWhy ? { why: draftWhy } : { key: 'maaser:remind' }) },
+    reminder: { allowed, from, to, why: blocks.map(b => b.why) },
+    nextCheck: nextRange(docs, now),
+  };
+}
+
+export const NEXT_MAX = 7;
+function nextRange(docs, now) {
+  const today = dayNum(ilParts(now)), m = maaserView(docs, now);
+  const cap = m.left >= 0.5 && m.daysToPeriodEnd > 0 ? Math.min(NEXT_MAX, m.daysToPeriodEnd) : NEXT_MAX;
+  return { from: dayStr(today + 1), to: dayStr(today + cap) };
+}
+/** Is this a date the agent may choose for its next check? */
+export function nextOk(docs, now, date) { const r = nextRange(docs, now), n = parseDay(date); return n != null && date >= r.from && date <= r.to; }
+
+/** What the agent's decision rested on. When it changes, the agent checks again without waiting for the date it chose. */
+export function stateKey(docs, now = new Date()) {
+  const st = settingsOf(docs), p = mailPrefs(st).maaser;
+  return JSON.stringify([p.on, p.freq, p.steps, p.end, st.emailOnAt || null, ils(maaserView(docs, now).left)]);
+}
+
+/**
+ * Does she need a full check today? The daily run asks this first. The date the agent chose (agent-log.next) only
+ * postpones its own decision: a mail she asked for, or a draft she approved, is never held back by it.
+ */
+export function dueView(docs, now = new Date()) {
+  const next = (docs.log || {}).next || null, today = dayStr(dayNum(ilParts(now))), plan = next && { date: next.date, why: next.why || '' };
+  const yes = why => ({ check: true, why, plan });
+  if (!next || !parseDay(next.date)) return yes('עוד לא נקבע מועד לבדיקה');
+  if (next.date <= today) return yes('הגיע המועד שנקבע');
+  if (mailsView(docs, now).mails.some(m => !m.optional)) return yes('מחכה מייל שהיא ביקשה או אישרה');
+  if (next.state !== stateKey(docs, now)) return yes('המעשר או ההגדרות השתנו מאז הבדיקה הקודמת');
+  return { check: false, why: `הבדיקה הבאה נקבעה ל־${next.date}`, plan };
 }
