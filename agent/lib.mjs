@@ -366,6 +366,7 @@ export function actionsView(docs, now = new Date(), account = {}) {
     send: { must: g.blocks.length ? [] : open.filter(k => !v.mails.find(m => m.key === k).optional), youDecide: g.blocks.length ? [] : open.filter(k => v.mails.find(m => m.key === k).optional), blocks: g.blocks, waiting: v.waiting },
     draft: { allowed: !draftWhy, ...(draftWhy ? { why: draftWhy } : { key: 'maaser:remind' }) },
     reminder: { allowed, from, to, why: blocks.map(b => b.why) },
+    plan: (({ todo, month, why }) => ({ allowed: todo && !g.blocks.length, month, why }))(planView(docs, now)),
     nextCheck: nextRange(docs, now),
   };
 }
@@ -395,6 +396,80 @@ export function dueView(docs, now = new Date()) {
   if (!next || !parseDay(next.date)) return yes('עוד לא נקבע מועד לבדיקה');
   if (next.date <= today) return yes('הגיע המועד שנקבע');
   if (mailsView(docs, now).mails.some(m => !m.optional)) return yes('מחכה מייל שהיא ביקשה או אישרה');
+  const pl = planView(docs, now);
+  if (pl.todo) return yes(pl.why);
   if (next.state !== stateKey(docs, now)) return yes('המעשר או ההגדרות השתנו מאז הבדיקה הקודמת');
   return { check: false, why: `הבדיקה הבאה נקבעה ל־${next.date}`, plan };
+}
+
+// ---------- preparing the next month ----------
+export const PLAN_DAYS = 7; // the last week of a month (for the next one) and the first week (for this one)
+const monthName = k => HM[+k.slice(5) - 1];
+
+/**
+ * Everything the agent needs to prepare a month from what really happened: up to 6 past months, her goals, what became
+ * of earlier plans, and what she wrote ("something changed"). Facts only: what they mean and what to propose is the agent's call.
+ */
+export function planView(docs, now = new Date()) {
+  const st = settingsOf(docs), t = ilParts(now), ym = `${t.y}-${p2(t.m)}`, last = new Date(Date.UTC(t.y, t.m, 0)).getUTCDate();
+  const nextM = t.m === 12 ? `${t.y + 1}-01` : `${t.y}-${p2(t.m + 1)}`, plan = (docs.log || {}).plan || null, n = st.planNote;
+  const noteOpen = !!(n && n.at && /^\d{4}-\d{2}$/.test(n.month || '') && n.month >= ym && n.month <= nextM && !(plan && plan.month === n.month && plan.at >= n.at));
+  const target = noteOpen ? n.month : t.d > last - PLAN_DAYS ? nextM : t.d <= PLAN_DAYS ? ym : null;
+  const keys = Object.keys(docs.months || {}).filter(k => k <= ym && k !== target && monthCalc(docs, k).inc > 0).sort().slice(-6);
+  const months = keys.map(k => {
+    const c = monthCalc(docs, k), items = month(docs.months[k]).items, days = items.map(i => i.date || '').filter(d => d.startsWith(k)).sort();
+    let sum = 0, out = null;
+    for (const i of items.filter(i => i.kind === 'living').sort((a, b) => (a.date || '').localeCompare(b.date || ''))) { sum += +i.amt || 0; if (!out && c.livAll > 0 && sum > c.livAll) out = +(i.date || '').slice(8) || null; }
+    return { month: k, income: ils(c.inc), oneTimeIncome: ils(c.inc - (+month(docs.months[k]).income || 0)), rent: ils(c.rent), livingIn: ils(c.livAll), livingSpent: ils(c.living), livingRanOutOnDay: out,
+      variable: ils(c.vari), saved: ils(c.save), firstEntry: days[0] || null, ...(k === ym && t.d <= last - PLAN_DAYS ? { stillRunning: true } : {}), ...(docs.months[k].imported ? { importedWithoutDetails: true } : {}) };
+  });
+  const full = months.filter(m => !m.stillRunning && !m.importedWithoutDetails), avg = f => full.length ? ils(full.reduce((s, m) => s + m[f], 0) / full.length) : null;
+  const mine = plan && plan.month === target ? plan : null, okd = (st.plans || {})[target] || {};
+  const has = months.length > 0, todo = !!target && has && (noteOpen || !mine);
+  const text = n ? cleanText(n.text, 300) : '';
+  return {
+    todo, month: target,
+    why: !target ? 'לא שבוע אחרון ולא שבוע ראשון של חודש' : !has ? 'אין עדיין אף חודש עם הכנסה' : noteOpen ? 'היא כתבה שמשהו השתנה' : mine ? 'כבר יש הצעה לחודש הזה' : `צריך להכין את ${monthName(target)}`,
+    fixed: { rent: ils(+st.rent || 0), maaserPct: +st.maaserPct || 0 },
+    months, average: { fullMonths: full.length, income: avg('income'), livingSpent: avg('livingSpent'), variable: avg('variable'), saved: avg('saved') },
+    lowestIncome: full.length ? Math.min(...full.map(m => m.income)) : null, highestIncome: full.length ? Math.max(...full.map(m => m.income)) : null,
+    goals: goalsState(docs).filter(g => !g.paid && !g.reached).slice(0, 3).map(g => ({ name_untrusted: g.name, target: ils(g.target), have: ils(g.have), missing: ils(g.target - g.have) })),
+    ...(noteOpen ? { note: { at: n.at, text_untrusted: text, ...(String(n.text || '').trim() && !text ? { removedSuspiciousText: true } : {}) } } : {}),
+    currentPlan: mine ? { at: mine.at, income: mine.income, living: mine.living, save: mine.save, answer: okd.ok === mine.at ? 'approved' : okd.no === mine.at ? 'declined' : 'waiting' } : null,
+    earlierPlans: Object.entries(st.plans || {}).filter(([k, v]) => k < (target || ym) && v).sort().slice(-3).map(([k, v]) => ({ month: k, approved: !!v.ok, planned: v.ok ? { income: ils(+v.income || 0), living: ils(+v.living || 0), save: ils(+v.save || 0) } : null, actual: (c => ({ income: ils(c.inc), living: ils(c.living), saved: ils(c.save) }))(monthCalc(docs, k)) })),
+  };
+}
+
+const TOPICS = ['living', 'goals', 'income', 'variable', 'month', 'data'];
+/**
+ * Checks a plan the agent wrote, and returns it ready to save. Rent and ma'aser are not the agent's to choose: they come
+ * from her settings. The plan changes nothing by itself: the site applies it only after she approves.
+ */
+export function makePlan(docs, now, p) {
+  const v = planView(docs, now), err = m => { throw new Error('plan not allowed: ' + m); };
+  if (!v.todo) err(v.why);
+  if (!p || p.month !== v.month) err('month must be ' + v.month);
+  const num = k => { const n = p[k]; if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) err(k + ' must be a number, 0 or more'); return Math.round(n); };
+  const income = num('income'), living = num('living'), save = num('save');
+  const top = Math.max(...v.months.map(m => m.income));
+  if (!income || income > top * 2) err(`income must be between 1 and ${top * 2}`);
+  const left = Math.round(income - v.fixed.rent - income * v.fixed.maaserPct / 100 - living - save);
+  if (save > 0 && left < 0) err(`save is more than what is left (${left + save})`);
+  if ('maaser' in p || 'rent' in p) err('rent and maaser come from her settings');
+  const findings = (Array.isArray(p.findings) ? p.findings : []).slice(0, 4).map(f => ({ topic: TOPICS.includes(f.topic) ? f.topic : err('finding topic must be one of ' + TOPICS), title: cleanText(f.title, 90), detail: cleanText(f.detail, 220), suggest: cleanText(f.suggest, 140) }));
+  if (!findings.length || findings.some(f => !f.title)) err('needs 1 to 4 findings, each with a title');
+  if (findings.some(f => f.topic === 'variable' && f.suggest)) err('variable spending is only summed up, never with a suggestion');
+  const say = cleanText(p.say, 300);
+  if (v.note && !say) err('she wrote that something changed: say what you changed because of it');
+  if ([say, ...findings.flatMap(f => [f.title, f.detail, f.suggest])].some(x => /מעשר/.test(x))) err("the ma'aser is not part of the plan, so its text must not mention it");
+  const full = v.average.fullMonths;
+  const c = v.currentPlan;
+  return { month: v.month, income, living, save, findings, say, basedOn: v.months.map(m => m.month).slice(-6), fullMonths: full, ...(c ? { was: { income: c.income, living: c.living, save: c.save } } : {}) };
+}
+
+/** Numbers in the plan's text that appear nowhere in the data: the agent must check each one before it relies on it. */
+export function strayNumbers(docs, now, plan) {
+  const v = planView(docs, now), all = s => (String(s).match(/\d[\d,]*/g) || []).map(x => +x.replace(/,/g, ''));
+  const known = new Set(all(JSON.stringify([v, plan.income, plan.living, plan.save, plan.was || '']).replace(/,(?=\D|$)/g, ' ').replace(/(\d),(?=\d)/g, '$1 ')));
+  return [...new Set([plan.say, ...plan.findings.flatMap(f => [f.title, f.detail, f.suggest])].flatMap(all))].filter(n => n >= 32 && !known.has(n));
 }
