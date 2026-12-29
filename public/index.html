@@ -53,6 +53,9 @@ a.btn{text-decoration:none}
 .sl .ei{width:22px;display:grid;place-items:center}
 .bellb{position:relative}.bellb i{position:absolute;top:-6px;inset-inline-start:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--green);color:#fff;font:700 12px/20px Rubik,Arial,sans-serif;text-align:center}.bellb i[hidden]{display:none}
 .nt{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line)}.nt:last-of-type{border:0}.nt .ic3{width:40px;height:40px;border-radius:12px;flex:none}.nta{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.nta .btn{display:inline-flex;align-items:center;gap:6px;background:transparent;color:var(--ink);border-color:var(--line);text-decoration:none;font-size:14px;min-height:40px;padding:6px 14px}
+.pc{border-color:var(--green);margin-bottom:14px}.gh{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.gh>div{min-width:180px}.pg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 36px;margin-top:20px}@media(max-width:900px){.pg{grid-template-columns:minmax(0,1fr)}}.pg h4{margin:0 0 6px;font-size:16px}
+.fi{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.fi:last-child{border:0}.fic{flex:none;width:34px;height:34px;border-radius:10px;background:var(--soft);display:grid;place-items:center}.sg{margin-top:6px;color:var(--greenInk);font-weight:500;font-size:15px}.upd{margin-top:16px;padding:12px 16px;border-radius:14px;background:var(--mintSoft);overflow-wrap:anywhere}
+.nr{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.nr .num{flex:none;font-size:18px;white-space:nowrap}.nr:last-child{border:0}.pc textarea{font:inherit;width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card);color:var(--ink);resize:vertical;margin-top:6px}
 .sl .sep{height:1px;background:var(--line);margin:8px 4px}
 .new{font-size:11px;background:var(--mint);color:var(--ink);border-radius:999px;padding:1px 8px;margin-inline-start:auto;font-weight:500}
 .sl a.on .new{background:var(--green);color:#fff}
@@ -874,6 +877,61 @@ function draftCard(d){
   return `<div class="panel" style="margin-top:14px;border-color:var(--green)"><div class="hd" style="display:flex;gap:12px;align-items:center"><span class="ic3">${ic('pen',22)}</span><div><b>הסוכן הכין טיוטה ומחכה לאישור שלך</b><div class="small mute">בלי אישור היא לא תישלח.</div></div></div>
    <div class="mail" style="margin-top:14px"><div class="mrow"><span class="mute">נושא:</span><b>${esc(d.words.subject)}</b></div><div class="mbody">${d.words.paragraphs.map(w=>`<p style="margin:0 0 8px">${esc(w)}</p>`).join('')}</div></div>
    <div class="acts2"><button data-draftok="${esc(d.key)}">לאשר ולשלוח</button><button class="ghost" data-hold="${esc(d.key)}">לא לשלוח</button></div></div>`}
+/* ---------- the agent's proposal for a month (agent-log.plan) ----------
+   The agent writes it from past months. Here: show it, approve, say that something changed, or go back.
+   settings.plans[month] = {ok|no: the plan's at, at, income, living, save, put, prev}. put: the living-fund amount was written to the month; prev: what was there.
+   settings.planNote = {month, at, text}: what changed, for the agent's next check.
+   Rent and ma'aser are never the agent's: they are computed here from her settings. */
+let planOpen=false;
+const TI={living:'wallet',goals:'target',income:'cal',variable:'chart',month:'cal',data:'info'};
+function planNow(){const p=S.log&&S.log.plan;return p&&/^\d{4}-\d{2}$/.test(p.month||'')&&p.month>=thisKey&&Array.isArray(p.findings)&&+p.income>0?p:null}
+const planAns=p=>{const a=(S.settings.plans||{})[p.month]||{};return a.ok===p.at?'ok':a.no===p.at?'no':a.ok?'again':''};
+const planNoteOpen=p=>{const n=S.settings.planNote;return n&&n.month===p.month&&n.at>p.at?n:null};
+const setPlan=(k,v)=>S.settings.plans={...(S.settings.plans||{}),[k]:v};
+/* Write the approved living-fund amount into the month, but only once the month has an income: an amount without an income would look like a minus. */
+function putPlan(k){
+  const a=(S.settings.plans||{})[k],m=month(k);if(!a||!a.ok||a.put||m.income==null)return false;
+  if(m.livIn!=null&&m.livIn!==a.over)return false;
+  setPlan(k,{...a,put:true,prev:a.prev!==undefined?a.prev:m.livIn??null});persist('settings');editMonth(k,x=>x.livIn=+a.living||0);return true}
+function planRestore(k,plans,livIn){S.settings.plans=plans;persist('settings');if((month(k).livIn??null)!==livIn)editMonth(k,m=>m.livIn=livIn);else render()}
+function okPlan(p){
+  const k=p.month,mn=HM[+k.slice(5)-1],g=goalNow(),had=month(k).livIn??null;
+  ask({icon:'cal',t:'לאשר את ההצעה ל'+mn+'?',p:month(k).income!=null?'הסכום לקופת המחיה יירשם עכשיו ב'+mn+'.':'הסכום לקופת המחיה יירשם ב'+mn+' כשתרשמי את המשכורת.',
+    s:[['קופת המחיה',ils(+p.living||0)],...(+p.save?[[g?'ליעד: '+g.n:'לחיסכון',ils(+p.save)]]:[])],n:'אפשר לחזור לחלוקה הקודמת בכל רגע.',ok:'כן, לאשר',no:'עוד לא',
+    fn:()=>{const old=S.settings.plans,a=(old||{})[k]||{};
+      // over: an amount it may replace: what is there now, since she has just approved the change
+      setPlan(k,{ok:p.at,at:new Date().toISOString(),income:+p.income,living:+p.living||0,save:+p.save||0,over:had,...(a.prev!==undefined?{prev:a.prev}:{})});
+      if(!putPlan(k)){persist('settings');render()}
+      toast('ההצעה ל'+mn+' אושרה',()=>planRestore(k,old,had))}});
+}
+function undoPlan(p){
+  const k=p.month,old=S.settings.plans,a=(old||{})[k]||{},had=month(k).livIn??null,{[k]:_,...rest}=old||{};
+  // Put back the earlier amount only if she has not changed it herself since.
+  planRestore(k,rest,a.put&&had===(+a.living||0)?a.prev??null:had);
+  toast('חזרת לחלוקה הקודמת',()=>planRestore(k,old,had));
+}
+function planCard(){
+  const p=planNow(),on=S.settings.emailAuto;
+  if(!p)return `<p class="small mute" style="margin:0 2px 14px">${on?'בשבוע האחרון של החודש הסוכן יכין הצעה לחודש הבא, לפי מה שהיה בחודשים הקודמים.':'הסוכן מכין הצעה לחודש הבא רק כששליחת המיילים פעילה.'}</p>`;
+  const mn=HM[+p.month.slice(5)-1],an=planAns(p),nt=planNoteOpen(p),P=+S.settings.maaserPct||0,rent=+S.settings.rent||0,inc=+p.income,liv=+p.living||0,sv=+p.save||0,maaser=inc*P/100,left=inc-rent-maaser-liv-sv,g=goalNow(),w=p.was||{};
+  if(an==='no'&&!nt)return `<div class="panel nextm" style="margin:0 0 14px"><span class="ic3">${ic('bot',22)}</span><div><b>בחרת להשאיר את ${mn} כמו שהוא</b><div class="small mute">הסוכן ילמד מזה להצעה הבאה.</div></div><button class="ghost" data-plback>להציג שוב את ההצעה</button></div>`;
+  const row=(n,sub,v,o={})=>`<div class="nr"><div><b>${n}</b>${o.lock?' '+ic('lock',14):''}${o.was!=null&&Math.round(o.was)!==Math.round(v)?'<span class="pill mint" style="margin-inline-start:8px">השתנה</span>':''}<div class="small mute">${sub}</div></div><b class="num">${ils(v)}</b></div>`;
+  const before=month(shift(p.month,-1)).livIn,based=(p.basedOn||[]).map(k=>HM[+String(k).slice(5)-1]).filter(Boolean),a=(S.settings.plans||{})[p.month]||{};
+  return `<div class="panel pc"><div class="gh"><span class="ic3">${ic('bot',24)}</span><div style="flex:1"><h3 style="margin:0;font-size:20px">הכנתי לך את ${mn}</h3><div class="small mute">${based.length?'לפי '+(based.length>1?based.slice(0,-1).join(', ')+' ו'+based[based.length-1]:based[0]):''}</div></div>${an==='ok'?`<span class="pill mint">${ic('check',13)} אישרת</span>`:`<span class="pill">${an==='again'?'הצעה מעודכנת, מחכה לאישור':'מחכה לאישור שלך'}</span>`}</div>
+   ${nt?`<div class="upd"><b>כתבת: ״${esc(nt.text)}״</b><div>${on?'הסוכן יעדכן את ההצעה בבדיקה הבאה, '+nextRun()+', ותקבלי התראה בפעמון.':'הסוכן יעדכן את ההצעה אחרי שתפעילי את שליחת המיילים.'}</div></div>`:p.say?`<div class="upd">${esc(p.say)}</div>`:''}
+   <div class="pg"><div><h4>מה זיהיתי</h4>${p.findings.slice(0,4).map(f=>`<div class="fi"><span class="fic">${ic(TI[f.topic]||'info',18)}</span><div><b>${esc(f.title)}</b>${f.detail?`<div class="small mute">${esc(f.detail)}</div>`:''}${f.suggest?`<div class="sg">${ic('left',14)} ${esc(f.suggest)}</div>`:''}</div></div>`).join('')}</div>
+   <div><h4>ההצעה ל${mn}</h4><div class="small mute" style="margin-bottom:4px">לפי הכנסה של ${ils(inc)}</div>${row('שכר דירה וקבועות','מההגדרות',rent)}${row('מעשר',P+'%, כמו שבחרת',maaser,{lock:1})}${row('קופת המחיה',before==null?'לפי מה שיצא בפועל':before!==liv?'במקום '+ils(before)+' בחודש שלפני':'כמו בחודש שלפני',liv,{was:w.living})}${sv||w.save?row(g?'ליעד: '+esc(g.n):'לחיסכון','מתוך מה שנשאר',sv,{was:w.save}):''}${row('נשאר',sv?'להוצאות משתנות ולחיסכון נוסף':'להוצאות משתנות ולחיסכון',left)}</div></div>
+   ${planOpen?`<label class="small" for="pnT" style="display:block;margin-top:14px">מה השתנה או עומד להשתנות?</label><textarea id="pnT" rows="2" maxlength="300" placeholder="למשל: ב${mn} יש לי שתי חתונות"></textarea><div class="acts2" style="margin-top:10px"><button data-plsave>שמירה</button><button class="ghost" data-plx>ביטול</button></div>`
+    :`<div class="acts2">${an==='ok'?`<button class="ghost" data-plundo>${ic('undo',16)} לחזור לחלוקה הקודמת</button>`:`<button data-plok>לאשר את ${mn}</button>`}<button class="ghost" data-plopen>${ic('pen',16)} משהו השתנה</button>${an==='ok'?'':'<button class="ghost" data-plno>להשאיר כמו שהיה</button>'}</div>`}
+   <p class="small mute" style="margin:14px 0 0">${an==='ok'?(a.put?'הסכום לקופת המחיה נרשם ב'+mn+'.':month(p.month).income!=null?'הסכום לקופת המחיה ב'+mn+' נשאר כמו שרשמת בעצמך.':'הסכום לקופת המחיה יירשם ב'+mn+' כשתרשמי את המשכורת.'):'שום דבר לא משתנה בתקציב עד שמאשרים. המעשר נעול, והסוכן לא מציע לשנות אותו.'}</p></div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,p=planNow();if(!p)return;const k=p.month;
+  if('plok'in d)okPlan(p);
+  else if('plundo'in d)undoPlan(p);
+  else if('plno'in d||'plback'in d){const old=S.settings.plans,no='plno'in d;editSet(()=>{const{[k]:a,...rest}=old||{};if(no)setPlan(k,{...(a||{}),no:p.at});else{const{no:_,...x}=a||{};S.settings.plans=Object.keys(x).length?{...rest,[k]:x}:rest}});if(no)toast('ההצעה לא תיושם',()=>editSet(s=>s.plans=old))}
+  else if('plopen'in d){planOpen=true;render();$('#pnT').focus()}
+  else if('plx'in d){planOpen=false;render()}
+  else if('plsave'in d){const v=$('#pnT').value.trim();if(!v){$('#pnT').focus();return}const old=S.settings.planNote;planOpen=false;editSet(s=>s.planNote={month:k,at:new Date().toISOString(),text:v.slice(0,300)});toast('נשמר. הסוכן יקרא את זה בבדיקה הבאה',()=>editSet(s=>{if(old)s.planNote=old;else s.planNote=null}))}});
+
 /* ---------- notifications (the bell) ----------
    The same things that would be mailed, shown the moment they happen. Opening the bell marks them as read,
    and what was read is not mailed. The regular ma'aser reminder is not here: the agent decides about it. */
@@ -883,6 +941,7 @@ function notes(){
   for(const m of dueMails().out){
     if(m.draft==='pending')out.push({key:'draft:'+S.log.draft.at,i:'pen',s:'טיוטה מחכה לאישור שלך',c:m.words.subject,go:'agent',cal:laterLink('draft')});
     else if(m.key!=='maaser:remind'){const x=sample(m.k,m.p,m);out.push({key:m.key,i:MT.find(t=>t.k===m.k).i,k:m.k,s:x.s,c:x.h+' '+x.c,go:PG[m.k],cal:m.p===100&&m.k==='maaser'?'':laterLink(m.k)})}}
+  const Pl=planNow();if(Pl&&!planAns(Pl).match(/ok|no/)&&!planNoteOpen(Pl))out.push({key:'plan:'+Pl.month+':'+Pl.at,i:'bot',s:'הסוכן הכין הצעה ל'+HM[+Pl.month.slice(5)-1],c:String(Pl.findings[0]&&Pl.findings[0].title||''),go:'agent',cal:''});
   if(R&&R.date===todayStr)out.push({key:'cal:'+R.date,i:'bell',s:'תזכורת להיום: לתרום את יתרת המעשר',c:'נשארו '+ils(donSum().owedY-donSum().givenY),go:'donate',cal:laterLink('maaser')});
   return out.filter(n=>!seen[n.key]);
 }
@@ -915,7 +974,8 @@ function vAgent(){
   return `<section class="band"><div class="wrap">
   <div class="top"><div><h2>סוכן התראות</h2><p class="mute small" style="margin:6px 0 0">בודק פעם ביום ופועל רק כשיש סיבה.${S.log&&S.log.lastRun?' בדיקה אחרונה: '+esc(fmt(S.log.lastRun))+'.':' הסוכן עוד לא רץ בחשבון הזה.'}</p></div>
    <span class="mpill">${on?'שליחת מיילים פעילה':'שליחת מיילים כבויה'}<button class="tgl ${on?'on':''}" data-tset="emailAuto" role="switch" aria-checked="${on}" aria-label="שליחת מיילים"></button></span></div>
-  <div class="watch">
+  ${planCard()}
+  ${planNow()?'<h3 style="margin:30px 0 12px">המצב עכשיו</h3>':''}<div class="watch">
    ${card('maaser','heart','מעשר '+D.y,D.owedY&&leftY>=.5&&daysY<=14,D.owedY,ils(leftY),D.owedY&&leftY<.5?'כל המעשר של השנה נתרם':'נשאר לתרום · '+daysY+' ימים לסוף השנה',nowPct('maaser'),{week:'תזכורת כל שבוע','2weeks':'תזכורת כל שבועיים',month:'תזכורת פעם בחודש'}[Ma.freq]||stepRule(Ma))}
    ${card('living','wallet','קופת המחיה',c.livAll>0&&lp>=Math.min(90,...Li.steps),c.livAll>0,ils(wBalance()),c.livAll?'יתרה בקופה · ב'+mn+' יצאו '+ils(c.living)+' מתוך '+ils(c.livAll)+' שנכנסו':'יתרה בקופה · עוד לא נכנס כסף ב'+mn,lp,stepRule(Li))}
    ${card('month','cal','הוצאות מול הכנסה',net<0,c.inc>0||c.exp>0,(net>0?'+':'')+ils(net),'נכנס '+ils(c.inc)+' · יצא '+ils(c.exp),c.inc?mp:c.exp?100:0,stepRule(Mo))}
@@ -925,7 +985,7 @@ function vAgent(){
   <div class="panel nextm"><span class="ic3 ${N&&on?'w':''}">${ic(on?'mail':'pause',22)}</span>${next}</div>
   ${on&&plan?`<div class="panel nextm"><span class="ic3">${ic('cal',22)}</span><div><b>הסוכן קבע לבדוק שוב ב־${day(plan.date)}</b><div class="small mute">${esc(plan.why||'')}${plan.why?' ':''}אם משהו ישתנה לפני כן, הוא יבדוק קודם.</div></div></div>`:''}
   <div class="phead" style="margin:30px 0 12px"><h3 style="margin:0">מה הסוכן עשה</h3>${L.length>3?`<button class="ghost" data-logall style="min-height:40px">${logAll?'להציג פחות':'לכל היומן'}</button>`:''}</div>
-  ${L.length?`<div class="log">${(logAll?L:L.slice(0,3)).map(e=>`<div class="li2"><span class="ic3">${ic(e.status==='sent'?'mail':e.action==='draft'?'pen':e.action==='reminder'?'bell':'pause',20)}</span><div><b>${e.status==='sent'?'נשלח: '+esc(e.subject||'מייל'):e.status==='done'?(e.action==='reminder'?'נקבעה תזכורת: '+esc(e.subject||''):'הוכנה טיוטה לאישור: '+esc(e.subject||'')):e.status==='stopped'?'המייל נעצר לפני השליחה':'לא נשלח מייל'}</b>${e.status==='sent'&&RT[e.route]?`<div class="why2">${RT[e.route]}</div>`:''}<details class="small mute" style="margin-top:2px"><summary>למה?</summary><div>${esc(e.why||'לא נרשמה סיבה.')}</div>${e.to?`<div>נשלח אל ${esc(e.to)}</div>`:''}${(e.considered||[]).map(c=>`<div><b>נשקל:</b> ${RT[c.route]||esc(c.route||'')}. ${esc(c.reason||'')}</div>`).join('')}${e.plan?`<div><b>הערה לבדיקה הבאה:</b> ${esc(e.plan)}</div>`:''}</details></div><span class="small mute when">${esc(fmt(e.at))}</span></div>`).join('')}</div>`
+  ${L.length?`<div class="log">${(logAll?L:L.slice(0,3)).map(e=>`<div class="li2"><span class="ic3">${ic(e.status==='sent'?'mail':e.action==='draft'?'pen':e.action==='reminder'?'bell':e.action==='plan'?'bot':'pause',20)}</span><div><b>${e.status==='sent'?'נשלח: '+esc(e.subject||'מייל'):e.status==='done'?(e.action==='plan'?'הוכנה הצעה ל'+esc(HM[+String(e.subject||'').slice(5)-1]||'חודש הבא'):e.action==='reminder'?'נקבעה תזכורת: '+esc(e.subject||''):'הוכנה טיוטה לאישור: '+esc(e.subject||'')):e.status==='stopped'?'המייל נעצר לפני השליחה':'לא נשלח מייל'}</b>${e.status==='sent'&&RT[e.route]?`<div class="why2">${RT[e.route]}</div>`:''}<details class="small mute" style="margin-top:2px"><summary>למה?</summary><div>${esc(e.why||'לא נרשמה סיבה.')}</div>${e.to?`<div>נשלח אל ${esc(e.to)}</div>`:''}${(e.considered||[]).map(c=>`<div><b>נשקל:</b> ${RT[c.route]||esc(c.route||'')}. ${esc(c.reason||'')}</div>`).join('')}${e.plan?`<div><b>הערה לבדיקה הבאה:</b> ${esc(e.plan)}</div>`:''}</details></div><span class="small mute when">${esc(fmt(e.at))}</span></div>`).join('')}</div>`
    :'<div class="empty">הסוכן עוד לא רץ. כל בדיקה שלו תופיע כאן: מה החליט, למה, ואם נשלח מייל.</div>'}
   <p class="small mute" style="display:flex;gap:8px;align-items:center;margin:18px 0 0">${ic('lock',15)} המעשר נבדק לבד. מה שקורה בקופת המחיה או בהוצאות לא משנה אותו.</p>
   </div></section>`;
@@ -1145,6 +1205,10 @@ async function importFile(f){
 /* Change one value of a month; the toast can bring the old value back. */
 function setMonthVal(k,field,val,name){
   const old=month(k)[field]??null;if(old===(val??null))return;
+  if(field==='income'&&val!=null&&old==null){ // the approved plan of this month was waiting for the income
+    const pl=S.settings.plans,had=month(k).livIn??null;editMonth(k,m=>m.income=val);
+    if(putPlan(k)){toast(name+': '+ils(val)+'. לקופת המחיה נרשמו '+ils(month(k).livIn)+' לפי ההצעה שאישרת',()=>{S.settings.plans=pl;persist('settings');editMonth(k,m=>{m.income=old;m.livIn=had})});return}
+    toast(name+': '+ils(val),()=>editMonth(k,m=>m[field]=old));return}
   editMonth(k,m=>m[field]=val);
   toast(name+': '+(val==null?'לפי ההגדרות':ils(val)),()=>editMonth(k,m=>m[field]=old));
 }

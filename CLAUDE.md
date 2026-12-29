@@ -21,6 +21,7 @@
   `saveGoal` (% יעד חיסכון, 0 = אין), `alertPct` (ישן: סף התראה לקופת המחיה),
   `donGoal` (יעד תרומה חודשי ב־₪; הוסר מהממשק, היעד הוא יתרת המעשר. לא למחוק נתונים קיימים), `remindFreq` (ישן: `week`/`2weeks`/`month`/`never`), `quietShabbat`, `mailUnread` (false = לשלוח מייל גם על התראה שכבר נקראה באתר; חסר = לא לשלוח), `sendHour` (`"09:00"`),
   `emailAuto` (שליחת מיילים אוטומטית, true/false), `emailTo`, `emailOnAt`/`emailOffAt` (מתי הודלק/כובה, ISO).
+  `plans` (`{"YYYY-MM": {ok|no: המועד של ההצעה, at, income, living, save, over, put, prev}}` = הצעות לחודש שהיא אישרה או דחתה. `put` = הסכום לקופה כבר נרשם בחודש, `prev` = מה שהיה קודם, לחזרה אחורה), `planNote` (`{month, at, text}` = מה שכתבה ב״משהו השתנה״).
   `rate` ו־`deduct` נשארו מעמוד שעות העבודה שהוסר; לא למחוק אותם.
 - מסמך לכל חודש: `m-YYYY-MM` (`income`, `rent` (null = לפי ההגדרות), `maaser` (מתג החודש), `livIn`, `items`, `shifts`).
   `shifts` נשאר מעמוד שעות העבודה שהוסר; לא למחוק.
@@ -29,8 +30,9 @@
   - חדשה: `split: {maaser, save, living}` באחוזים, סכום 100. המעשר והחלק לקופה נלקחים בדיוק כפי שנבחרו, גם אם מתג המעשר כבוי. החלק לקופה נכנס ליתרת קופת המחיה.
   - ישנה: `maaser: true/false` בלי `split`. מעשר באחוז מההגדרות, רק אם מתג המעשר של החודש דלוק. **חייבים להמשיך לקרוא את זה.**
 - `goals` הוא מערך של `{id, name, target, paid}`. החיסכון ממלא את היעדים לפי הסדר.
-- מסמך `agent-log` (נכתב על ידי הסוכן, האתר רק קורא): `{entries: [{id, at, route, to, subject, action: 'mail'|'draft'|'reminder'|'wait' (חסר ברשומות ישנות), status: 'sent'|'done'|'stopped'|'skipped', why, considered: [{route, reason}], key, topic}], lastRun, sent: {key: at}, draft: {key, at, subject, paragraphs, left}, cal: {date, at}, next: {date, why, at, state}}`. `sent` מונע שליחה כפולה.
+- מסמך `agent-log` (נכתב על ידי הסוכן, האתר רק קורא): `{entries: [{id, at, route, to, subject, action: 'mail'|'draft'|'reminder'|'plan'|'wait' (חסר ברשומות ישנות), status: 'sent'|'done'|'stopped'|'skipped', why, considered: [{route, reason}], key, topic}], lastRun, sent: {key: at}, draft: {key, at, subject, paragraphs, left}, cal: {date, at}, next: {date, why, at, state}, plan: {month, at, income, living, save, findings: [{topic, title, detail, suggest}], say, basedOn, was}}`. `sent` מונע שליחה כפולה.
   `draft` = הטיוטה האחרונה שמחכה לאישור (מתי היא עוד בתוקף: `draftState()` ב־`agent/lib.mjs` ו־`dueMails()` באתר, משנים יחד). `next` = מתי הסוכן בחר לבדוק שוב. `cal` = תזכורת לתאריך שמופיעה במסך הסוכן עם קישור להוספה ליומן (`reminderOf()` / `agentRem()`).
+  `plan` = ההצעה לחודש, מוצגת ב־`planCard()`. שכר דירה ומעשר לא נשמרים בה: האתר מחשב אותם מההגדרות. הסכום לקופה נרשם בחודש רק אחרי אישור ורק כשיש בו הכנסה (`putPlan()`).
   `route` הוא `gentle`/`end`/`thanks`/`milestone`/`alert`/`goal`/`report`/`none`. נשמרות 50 הרשומות האחרונות.
 
 ## סוכן ההתראות

@@ -5,7 +5,7 @@
 //   node agent/record.mjs seen
 //     The agent chose a later date and nothing changed: only updates the time of the last check.
 //   node agent/record.mjs log --file decision.json
-//     action: mail (default), draft, reminder or wait. next: { date, why } = when to decide again.
+//     action: mail (default), draft, reminder, plan (a proposal for a month) or wait. next: { date, why } = when to decide again.
 //     Writes the decision to Firestore (agent-log, shown on the site) and to agent/memory/decisions.md.
 // Add --uid UID for a user other than the owner (from `tools.mjs users`).
 // Add --fixture FILE to work offline (no Firestore; log goes to the memory file only).
@@ -13,7 +13,7 @@ import { readFileSync, appendFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { guardrails, cleanText, reminderView, actionsView, maaserView, nextOk, stateKey, dueView } from './lib.mjs';
+import { guardrails, cleanText, reminderView, actionsView, maaserView, nextOk, stateKey, dueView, makePlan, strayNumbers } from './lib.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixtureRun = process.argv.includes('--fixture');
@@ -22,8 +22,8 @@ const MEMORY = fixtureRun ? '/tmp/decisions-fixture.md' : join(here, 'memory', '
 const MAX_ENTRIES = 50;
 const ROUTES = ['gentle', 'end', 'thanks', 'milestone', 'alert', 'goal', 'report', 'none'];
 const STATUS = ['sent', 'done', 'stopped', 'skipped']; // done: a draft or a reminder was left for her on the site
-const ACTIONS = ['mail', 'draft', 'reminder', 'wait'];
-const ACTION_HE = { mail: 'מייל', draft: 'טיוטה לאישור', reminder: 'תזכורת לתאריך', wait: 'לחכות' };
+const ACTIONS = ['mail', 'draft', 'reminder', 'plan', 'wait'];
+const ACTION_HE = { mail: 'מייל', draft: 'טיוטה לאישור', reminder: 'תזכורת לתאריך', plan: 'הצעה לחודש', wait: 'לחכות' };
 const ROUTE_HE = { gentle: 'תזכורת עדינה', end: 'תזכורת לקראת סוף השנה', thanks: 'מייל תודה', milestone: 'אחוז מהמעשר', alert: 'התראה על הוצאות', goal: 'הגעה ליעד', report: 'סיכום', none: 'לא לשלוח' };
 const [cmd] = process.argv.slice(2);
 const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
@@ -57,7 +57,7 @@ if (cmd === 'check-send') {
   if (d.status === 'sent' && d.route === 'none') throw new Error('sent needs a real route');
   const action = d.action || (d.status === 'sent' || d.status === 'stopped' ? 'mail' : 'wait');
   if (!ACTIONS.includes(action)) throw new Error('action must be one of ' + ACTIONS);
-  if ((d.status === 'done') !== (action === 'draft' || action === 'reminder') || (d.status === 'sent' && action !== 'mail')) throw new Error('status done goes with draft or reminder; sent goes with mail');
+  if ((d.status === 'done') !== ['draft', 'reminder', 'plan'].includes(action) || (d.status === 'sent' && action !== 'mail')) throw new Error('status done goes with draft, reminder or plan; sent goes with mail');
   const { db, uid, account, docs, now } = await load();
   // Leaving a draft or a reminder happens here, so the rules are enforced here.
   let draft = null;
@@ -73,6 +73,14 @@ if (cmd === 'check-send') {
     if (!may.allowed) throw new Error('reminder not allowed: ' + may.blocks.map(b => b.why).join('; '));
     d.key = 'maaser:remind';
   }
+  let plan = null;
+  if (action === 'plan') {
+    const g = guardrails(docs, now, account);
+    if (g.blocks.length) throw new Error('plan not allowed: ' + g.blocks[0].why);
+    plan = makePlan(docs, now, d.proposal);
+    const odd = strayNumbers(docs, now, plan);
+    if (odd.length && !process.argv.includes('--numbers-checked')) throw new Error('these numbers are not in the data: ' + odd.join(', ') + '. Check how you got each one. If all are right, run again with --numbers-checked');
+  }
   if (d.next && !nextOk(docs, now, d.next.date)) throw new Error('next.date must be between ' + Object.values(actionsView(docs, now, account).nextCheck).join(' and '));
   const key = /^(maaser|living|month|goal|report):[\w:-]{1,60}$/.test(d.key || '') ? d.key : '';
   if (d.status === 'sent' && !key) throw new Error('sent needs the key from tools.mjs mails');
@@ -81,7 +89,7 @@ if (cmd === 'check-send') {
   const entry = {
     id: 'a' + Date.now().toString(36), at, action, route: d.route, status: d.status, ...(key ? { key, topic } : {}),
     to: d.status === 'sent' ? cleanText(d.to, 120) : '',
-    subject: d.status === 'sent' ? cleanText(d.subject, 120) : draft ? draft.subject : action === 'reminder' ? 'לתרום את יתרת המעשר, ' + +d.date.slice(8) + '.' + +d.date.slice(5, 7) : d.route === 'none' ? 'לא נשלח מייל' : ROUTE_HE[d.route] + ' (לא נשלחה)',
+    subject: d.status === 'sent' ? cleanText(d.subject, 120) : draft ? draft.subject : plan ? plan.month : action === 'reminder' ? 'לתרום את יתרת המעשר, ' + +d.date.slice(8) + '.' + +d.date.slice(5, 7) : d.route === 'none' ? 'לא נשלח מייל' : ROUTE_HE[d.route] + ' (לא נשלחה)',
     why: cleanText(d.why, 400),
     plan: cleanText(d.plan, 300), // the agent's note to its next run: what to watch for, when to act
     considered: (d.considered || []).slice(0, 4).map(c => ({ route: ROUTES.includes(c.route) ? c.route : 'none', reason: cleanText(c.reason, 200) })),
@@ -98,7 +106,7 @@ if (cmd === 'check-send') {
       const sent = Object.fromEntries(Object.entries(cur.sent || {}).filter(([k, v]) => k.startsWith('goal:') || v > old));
       if (entry.status === 'sent') sent[key] = at;
       tx.set(ref, { ...cur, _k: 'agent-log', entries, lastRun: at, sent,
-        ...(draft ? { draft: { ...draft, at } } : {}), ...(action === 'reminder' ? { cal: { date: d.date, at } } : {}),
+        ...(draft ? { draft: { ...draft, at } } : {}), ...(plan ? { plan: { ...plan, at } } : {}), ...(action === 'reminder' ? { cal: { date: d.date, at } } : {}),
         ...(d.next ? { next: { date: d.next.date, why: cleanText(d.next.why, 200), at, state: stateKey(docs, now) } } : {}) });
     });
   }

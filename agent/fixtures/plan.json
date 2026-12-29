@@ -1,0 +1,14 @@
+{
+  "note": "Synthetic data. End of the month, three full months: the living fund runs out early and there is a savings goal. The agent prepares January.",
+  "now": "2026-12-29T06:52:00Z",
+  "account": { "email": "kis.test.student@gmail.com" },
+  "docs": {
+    "settings": { "maaserPct": 10, "rent": 2000, "emailAuto": true, "emailTo": "kis.test.student@gmail.com", "goals": [ { "id": "g", "name": "טיסה בקיץ", "target": 6600 } ] },
+    "months": {
+      "2026-10": { "income": 6000, "maaser": true, "livIn": 900, "items": [ { "kind": "living", "amt": 600, "date": "2026-10-10" }, { "kind": "living", "amt": 330, "date": "2026-10-24" }, { "kind": "variable", "amt": 1600, "date": "2026-10-20" }, { "kind": "donation", "amt": 600, "date": "2026-10-16" } ] },
+      "2026-11": { "income": 6000, "maaser": true, "livIn": 900, "items": [ { "kind": "living", "amt": 600, "date": "2026-11-10" }, { "kind": "living", "amt": 360, "date": "2026-11-23" }, { "kind": "variable", "amt": 1700, "date": "2026-11-20" }, { "kind": "donation", "amt": 600, "date": "2026-11-16" } ] },
+      "2026-12": { "income": 6000, "maaser": true, "livIn": 900, "items": [ { "kind": "living", "amt": 600, "date": "2026-12-10" }, { "kind": "living", "amt": 330, "date": "2026-12-24" }, { "kind": "variable", "amt": 1800, "date": "2026-12-20" }, { "kind": "donation", "amt": 600, "date": "2026-12-16" } ] }
+    },
+    "log": { "entries": [] }
+  }
+}
