@@ -15,11 +15,11 @@
 - נתיב: `users/{uid}/budget/{docId}`. כל מסמך כולל שדה `_k` עם המזהה שלו.
 - מסמך `settings`: `cats`, `rent`, `maaserPct`, `goals`, `donOpen`, וגם:
   `mail` (על מה לקבל מיילים, הבחירה המפורטת רק בעמוד ההגדרות; מסך הסוכן מדליק ומכבה את אותם ערכים):
-  `{maaser:{on,freq,steps,end,skip:{y,s}}, living:{on,steps}, month:{on,steps}, goals:{on,skip}, report:{on,every}, hold:{key:at}}`. `steps` באחוזים. `skip` = מה שכבר קרה כשהנושא הודלק. `hold` = מיילים שהיא בחרה לא לשלוח. `ok:{key:at}` = טיוטות של הסוכן שהיא אישרה. `hold['cal:DATE']` = תזכורת שהיא הסתירה.
+  `{maaser:{on,freq,steps,end,skip:{y,s}}, living:{on,steps}, month:{on,steps}, goals:{on,skip}, report:{on,every}, hold:{key:at}}`. `steps` באחוזים. `skip` = מה שכבר קרה כשהנושא הודלק. `hold` = מיילים שהיא בחרה לא לשלוח. `ok:{key:at}` = טיוטות של הסוכן שהיא אישרה. `hold['cal:DATE']` = תזכורת שהיא הסתירה. `seen:{key:{at,s}}` = התראות שהיא קראה בפעמון באתר (`notes()`), ועליהן לא נשלח מייל.
   מה שחסר ב־`mail` נלקח מההגדרות הישנות `remindFreq` ו־`alertPct`, **חייבים להמשיך לקרוא אותן**. ההודעה במסך ״החודש״ משתמשת ב־`mail.living.steps`.
   החישוב "איזה מייל מחכה" נמצא בשני מקומות, `dueMails()` באתר ו־`mailsView()` ב־`agent/lib.mjs`. משנים את שניהם יחד.
   `saveGoal` (% יעד חיסכון, 0 = אין), `alertPct` (ישן: סף התראה לקופת המחיה),
-  `donGoal` (יעד תרומה חודשי ב־₪; הוסר מהממשק, היעד הוא יתרת המעשר. לא למחוק נתונים קיימים), `remindFreq` (ישן: `week`/`2weeks`/`month`/`never`), `quietShabbat`, `sendHour` (`"09:00"`),
+  `donGoal` (יעד תרומה חודשי ב־₪; הוסר מהממשק, היעד הוא יתרת המעשר. לא למחוק נתונים קיימים), `remindFreq` (ישן: `week`/`2weeks`/`month`/`never`), `quietShabbat`, `mailUnread` (false = לשלוח מייל גם על התראה שכבר נקראה באתר; חסר = לא לשלוח), `sendHour` (`"09:00"`),
   `emailAuto` (שליחת מיילים אוטומטית, true/false), `emailTo`, `emailOnAt`/`emailOffAt` (מתי הודלק/כובה, ISO).
   `rate` ו־`deduct` נשארו מעמוד שעות העבודה שהוסר; לא למחוק אותם.
 - מסמך לכל חודש: `m-YYYY-MM` (`income`, `rent` (null = לפי ההגדרות), `maaser` (מתג החודש), `livIn`, `items`, `shifts`).

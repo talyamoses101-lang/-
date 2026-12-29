@@ -51,6 +51,8 @@ a.btn{text-decoration:none}
 .sl a:hover{background:var(--soft)}
 .sl a.on{background:var(--ink);color:#fff}
 .sl .ei{width:22px;display:grid;place-items:center}
+.bellb{position:relative}.bellb i{position:absolute;top:-6px;inset-inline-start:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--green);color:#fff;font:700 12px/20px Rubik,Arial,sans-serif;text-align:center}.bellb i[hidden]{display:none}
+.nt{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line)}.nt:last-of-type{border:0}.nt .ic3{width:40px;height:40px;border-radius:12px;flex:none}.nt a{color:inherit}
 .sl .sep{height:1px;background:var(--line);margin:8px 4px}
 .new{font-size:11px;background:var(--mint);color:var(--ink);border-radius:999px;padding:1px 8px;margin-inline-start:auto;font-weight:500}
 .sl a.on .new{background:var(--green);color:#fff}
@@ -260,10 +262,10 @@ label>span{position:relative;display:block}label>span b{position:absolute;inset-
 @media(max-width:900px){.watch{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.li2{grid-template-columns:40px minmax(0,1fr)}.li2>.when{grid-column:2}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
-<div class="mtop"><span class="logo"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 64 64"><use href="#logo"/></svg>כיס מסודר</span><span class="mtitle" id="mtitle"></span><button class="icon" id="menuBtn" aria-label="פתיחת התפריט" aria-expanded="false" aria-controls="side" data-ic="menu"></button></div>
+<div class="mtop"><span class="logo"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 64 64"><use href="#logo"/></svg>כיס מסודר</span><span class="mtitle" id="mtitle"></span><button class="icon bellb" data-bell aria-label="התראות"><span data-ic="bell"></span><i hidden></i></button><button class="icon" id="menuBtn" aria-label="פתיחת התפריט" aria-expanded="false" aria-controls="side" data-ic="menu"></button></div>
 <div class="shell">
 <aside class="side" id="side" aria-label="תפריט ראשי">
-  <div class="shead"><h1 class="logo"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 64 64"><symbol id="logo" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#b8f5d0"/><circle cx="32" cy="34" r="21" fill="#fff" stroke="#25a96a" stroke-width="5"/><path d="M32 46V30" stroke="#25a96a" stroke-width="4.5" stroke-linecap="round"/><path d="M32 32c-9 0-13-5-13-12 8 0 13 4 13 12zM32 36c0-8 5-12 13-12 0 7-4 12-13 12z" fill="#25a96a"/></symbol><use href="#logo"/></svg><span>כיס מסודר</span></h1><button class="icon" id="menuX" aria-label="סגירת התפריט" data-ic="x"></button></div>
+  <div class="shead"><h1 class="logo"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 64 64"><symbol id="logo" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#b8f5d0"/><circle cx="32" cy="34" r="21" fill="#fff" stroke="#25a96a" stroke-width="5"/><path d="M32 46V30" stroke="#25a96a" stroke-width="4.5" stroke-linecap="round"/><path d="M32 32c-9 0-13-5-13-12 8 0 13 4 13 12zM32 36c0-8 5-12 13-12 0 7-4 12-13 12z" fill="#25a96a"/></symbol><use href="#logo"/></svg><span>כיס מסודר</span></h1><button class="icon bellb" data-bell aria-label="התראות"><span data-ic="bell"></span><i hidden></i></button><button class="icon" id="menuX" aria-label="סגירת התפריט" data-ic="x"></button></div>
   <div class="mnav" id="mnav"><button class="icon" id="prev" aria-label="חודש קודם" data-ic="right"></button><span id="mlabel"></span><button class="icon" id="next" aria-label="חודש הבא" data-ic="left"></button></div>
   <nav class="sl" id="tabs"></nav>
   <div class="who"><span class="av" id="av" aria-hidden="true"></span><div style="flex:1"><b id="who">…</b><div class="status" id="status">טוען…</div></div><button class="icon" id="acct" aria-label="התנתקות" title="התנתקות" data-ic="logout" style="display:none"></button></div>
@@ -697,7 +699,7 @@ const mailTo=()=>S.settings.emailTo||(fbUser&&fbUser.email)||'';
 const typedTo=()=>!fbUser||!!(S.settings.emailTo&&S.settings.emailTo!==fbUser.email);
 /* ---------- mail choices ----------
    settings.mail: {maaser:{on,freq,steps,end,skip:{y,s}}, living:{on,steps}, month:{on,steps}, goals:{on,skip:[ids]}, report:{on,every}, hold:{key:at}}
-   steps are percents. skip: what had already happened when she turned it on, so no mail comes for it. hold: mails she chose not to send. ok: drafts of the agent she approved, {key:at}. hold['cal:DATE']: a reminder she hid.
+   steps are percents. skip: what had already happened when she turned it on, so no mail comes for it. hold: mails she chose not to send. ok: drafts of the agent she approved, {key:at}. hold['cal:DATE']: a reminder she hid. seen: notifications she read on the site, {key:{at,s}}.
    How many mails is chosen only inside each topic; there is no general limit.
    The rules of what is due are the same as mailsView() in agent/lib.mjs. Change both together. */
 const MT=[
@@ -747,8 +749,10 @@ function setMail(k,patch,msg){
   editSet(s=>s.mail={...(s.mail||{}),[k]:{...was,...patch}});toast(msg,()=>editSet(s=>s.mail=old))}
 /* The mails the settings call for now, as in agent/lib.mjs. opt: the agent still decides if today is a good day. */
 const dnum=d=>Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);
+/* Read on the site (settings.mail.seen): counts as done, so no mail goes out, unless she asked for both. As seenOf() in agent/lib.mjs. */
+const seenKeys=()=>S.settings.mailUnread===false?{}:Object.fromEntries(Object.entries((S.settings.mail||{}).seen||{}).map(([k,v])=>[k,v&&v.at||'']));
 function dueMails(){
-  const L=S.log||{},done={...((S.settings.mail||{}).hold||{}),...(L.sent||{})},out=[],c=calc(thisKey),y=now.getFullYear(),today=dnum(now);
+  const L=S.log||{},hold={...seenKeys(),...((S.settings.mail||{}).hold||{})},done={...hold,...(L.sent||{})},out=[],c=calc(thisKey),y=now.getFullYear(),today=dnum(now);
   const old=(L.entries||[]).filter(e=>e.status==='sent'&&(!e.topic||e.topic==='maaser')&&!e.key),inY=e=>(e.at||'').startsWith(String(y));
   const handled=p=>Object.keys(done).filter(k=>k.startsWith(p)).map(k=>+k.slice(p.length)).filter(n=>n>0);
   const step=(steps,pc,h)=>{const s=Math.max(0,...steps.filter(x=>x<=pc+1e-9));return s&&!h.some(x=>x>=s)?s:null};
@@ -756,7 +760,7 @@ function dueMails(){
   if(M.on&&D.owedY){
     const b='maaser:'+y+':',left=D.owedY-D.givenY,full=left<.5,days=dnum(new Date(y,11,31))-today;
     const s=step(M.steps,nowPct('maaser'),[...handled(b),...(M.skip&&M.skip.y===y?M.skip.s||[]:[]),...(old.some(e=>e.route==='thanks'&&inY(e))?[100]:[])]);
-    const last=[...[...Object.entries((S.settings.mail||{}).hold||{}),...Object.entries(L.sent||{})].filter(([k])=>k.startsWith('maaser:')).map(([,a])=>a),...old.map(e=>e.at)].filter(Boolean).sort().pop(),every={week:7,'2weeks':14,month:30}[M.freq];
+    const last=[...[...Object.entries(hold),...Object.entries(L.sent||{})].filter(([k])=>k.startsWith('maaser:')).map(([,a])=>a),...old.map(e=>e.at)].filter(Boolean).sort().pop(),every={week:7,'2weeks':14,month:30}[M.freq];
     const since=last?today-dnum(new Date(last)):null;
     if(s===100)out.push({key:b+100,k:'maaser',p:100});
     else if(M.end&&!full&&days<=14&&!done[b+'end']&&!old.some(e=>e.route==='end'&&inY(e)))out.push({key:b+'end',k:'maaser',p:'end'});
@@ -817,7 +821,8 @@ function vSettings(){
      :`<div class="fld"><label>לאיזו כתובת</label><div dir="ltr" style="text-align:right;padding:10px 0;font-weight:600">${esc(mailTo()||'—')}</div><div class="small mute">הכתובת שאיתה התחברת. מטעמי בטיחות הסוכן שולח רק אליה.</div></div>`}
     <div class="fld"><label for="mHr">באיזו שעה</label><select id="mHr" data-sset="sendHour" data-name="שעת שליחה">${['07:00','08:00','09:00','12:00','17:00','20:00'].map(h=>`<option ${(st.sendHour||'09:00')===h?'selected':''}>${h}</option>`).join('')}</select></div>
     <div class="fld"><label>שקט בשבת וחג</label><div class="sw3">${tg('quietShabbat',st.quietShabbat!==false,'שקט בשבת וחג')}</div></div>
-   </div></div>
+   </div>
+   <div class="sw2" style="margin-top:16px;padding-bottom:0"><div><b style="font-weight:500">מייל רק על מה שלא קראתי באתר</b><div class="small mute">כל התראה מופיעה קודם בפעמון. אם קראת אותה שם, לא יישלח עליה מייל.</div></div>${tg('mailUnread',st.mailUnread!==false,'מייל רק על מה שלא קראתי באתר')}</div></div>
   <h3 style="margin:28px 0 0">על מה לקבל מייל, ומתי</h3><p class="small mute" style="margin:2px 0 0">בכל נושא בוחרים בנפרד.</p>
   ${MT.map(topic).join('')}
   <div class="panel" style="margin-top:28px;border-color:var(--green);background:var(--mintSoft)"><h3>${on?'אלה המיילים שתקבלי':'אלה המיילים שתקבלי כשהשליחה תופעל'}</h3>${lines.length?`<ul style="margin:0;padding-inline-start:18px">${lines.map(l=>`<li style="padding:2px 0">${l}</li>`).join('')}</ul><p class="small" style="margin:10px 0 0">כל נושא מגיע במייל משלו. אם שני נושאים יוצאים באותו יום, יגיעו שני מיילים.</p>`:'לא בחרת אף נושא, אז לא יישלחו מיילים.'}</div>
@@ -861,6 +866,29 @@ function draftCard(d){
   return `<div class="panel" style="margin-top:14px;border-color:var(--green)"><div class="hd" style="display:flex;gap:12px;align-items:center"><span class="ic3">${ic('pen',22)}</span><div><b>הסוכן הכין טיוטה ומחכה לאישור שלך</b><div class="small mute">בלי אישור היא לא תישלח.</div></div></div>
    <div class="mail" style="margin-top:14px"><div class="mrow"><span class="mute">נושא:</span><b>${esc(d.words.subject)}</b></div><div class="mbody">${d.words.paragraphs.map(w=>`<p style="margin:0 0 8px">${esc(w)}</p>`).join('')}</div></div>
    <div class="acts2"><button data-draftok="${esc(d.key)}">לאשר ולשלוח</button><button class="ghost" data-hold="${esc(d.key)}">לא לשלוח</button></div></div>`}
+/* ---------- notifications (the bell) ----------
+   The same things that would be mailed, shown the moment they happen. Opening the bell marks them as read,
+   and what was read is not mailed. The regular ma'aser reminder is not here: the agent decides about it. */
+function notes(){
+  if(!ready)return[];
+  const seen=(S.settings.mail||{}).seen||{},out=[],R=agentRem(),PG={maaser:'donate',living:'wallet',month:'month',goals:'goals',report:'month'};
+  for(const m of dueMails().out){
+    if(m.draft==='pending')out.push({key:'draft:'+S.log.draft.at,i:'pen',s:'טיוטה מחכה לאישור שלך',c:m.words.subject,go:'agent'});
+    else if(m.key!=='maaser:remind'){const x=sample(m.k,m.p,m);out.push({key:m.key,i:MT.find(t=>t.k===m.k).i,s:x.s,c:x.h+' '+x.c,go:PG[m.k]})}}
+  if(R&&R.date===todayStr)out.push({key:'cal:'+R.date,i:'bell',s:'תזכורת להיום: לתרום את יתרת המעשר',c:'נשארו '+ils(donSum().owedY-donSum().givenY),go:'donate'});
+  return out.filter(n=>!seen[n.key]);
+}
+function bellDlg(){
+  const N=notes(),seen=(S.settings.mail||{}).seen||{},old=Object.values(seen).filter(v=>v&&v.s).sort((a,b)=>(b.at||'').localeCompare(a.at||'')).slice(0,5);
+  openDlg(`<h3 id="dlgT" style="margin-top:0">התראות</h3>${N.length?N.map(n=>`<div class="nt"><span class="ic3">${ic(n.i,20)}</span><div style="flex:1"><b>${esc(n.s)}</b><div class="small mute">${esc(n.c)}</div><a class="small" href="#${n.go}" data-close>לפתוח</a></div></div>`).join(''):'<p class="mute">אין התראות חדשות.</p>'}
+   ${old.length?`<p class="small mute" style="margin:16px 0 4px">קראת לאחרונה</p>${old.map(v=>`<div class="small mute" style="padding:4px 0">${esc(v.s)}</div>`).join('')}`:''}
+   <p class="small mute" style="margin:16px 0 0">${S.settings.mailUnread===false?'המיילים נשלחים גם על התראות שקראת.':'מה שקראת כאן לא יישלח במייל.'} <a href="#settings" data-close>לשנות</a></p>
+   <div class="acts2"><button class="ghost" data-close autofocus>סגירה</button></div>`);
+  if(!N.length)return;
+  const at=new Date().toISOString(),y=new Date(Date.now()-400*864e5).toISOString(),keep=Object.fromEntries(Object.entries(seen).filter(([k,v])=>k.startsWith('goal:')||(v&&v.at||'')>y));
+  editSet(s=>s.mail={...(s.mail||{}),seen:{...keep,...Object.fromEntries(N.map(n=>[n.key,{at,s:n.s}]))}});
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-bell]'))bellDlg()});
 let logAll=false;
 function vAgent(){
   const st=S.settings,on=!!st.emailAuto,L=[...((S.log&&S.log.entries)||[])].sort((a,b)=>(b.at||'').localeCompare(a.at||'')),D=donSum(),c=calc(thisKey),mn=HM[now.getMonth()];
@@ -1028,6 +1056,7 @@ function render(){
   document.querySelectorAll('#tabs a').forEach(a=>{const on=a.dataset.v===r;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
   $('#fab').hidden=r==='advisor'||r==='settings'||!ready;
   {const b=$('#navDraft'),r=ready&&agentRem(),d=ready&&dueMails().out.some(m=>m.draft==='pending');b.hidden=!d&&!(r&&r.date===todayStr);b.textContent=d?'לאישור':'תזכורת'}
+  {const n=notes().length;document.querySelectorAll('.bellb').forEach(b=>{const i=b.querySelector('i');i.hidden=!n;i.textContent=n;b.setAttribute('aria-label',n?'התראות, '+n+' שלא נקראו':'התראות')})}
   if(!ready)return;
   const f=document.activeElement&&document.activeElement.id;
   $('#view').innerHTML=VIEWS[r]();
@@ -1226,7 +1255,7 @@ document.addEventListener('click',e=>{
   else if(b.dataset.vedit){const f=findItem(b.dataset.vedit);if(f)varDlg(f.i)}
   else if(b.dataset.pen){penEdit=b.dataset.pen;render();const i=$('#penIn');if(i){i.focus();i.select()}}
   else if(b.id==='maaserTgl')maaserToggle();
-  else if(b.dataset.tset){const k=b.dataset.tset;if(k==='emailAuto')emailToggle();else{const on=!(S.settings[k]!==false);setSetting(k,on,'שקט בשבת וחג',v=>v?'מופעל':'כבוי')}}
+  else if(b.dataset.tset){const k=b.dataset.tset;if(k==='emailAuto')emailToggle();else{const on=!(S.settings[k]!==false);setSetting(k,on,k==='mailUnread'?'מייל רק על מה שלא קראת באתר':'שקט בשבת וחג',v=>v?'מופעל':'כבוי')}}
   else if(b.dataset.del){closeDlg();const f=findItem(b.dataset.del);if(!f)return;const{k,i:old}=f;if(editing===old.id)editing=null;editMonth(k,m=>m.items=m.items.filter(i=>i.id!==old.id));toast('נמחק',()=>editMonth(k,m=>m.items.push(old)))}
   else if(b.dataset.edit){editing=b.dataset.edit;render();const fm=document.querySelector('#addOut,#addIn,#addDon');if(fm){fm.scrollIntoView({block:'center'});const a=fm.querySelector('input[type=number]');a&&a.focus()}}
   else if(b.id==='cancelEd'){editing=null;render()}

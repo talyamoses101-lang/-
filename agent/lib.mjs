@@ -149,6 +149,7 @@ export function historyView(docs, now = new Date()) {
       return { at: e.at, route: e.route || null, subject: cleanText(e.subject, 120), donatedAfter: { count: after.length, amount: ils(after.reduce((s, i) => s + (+i.amt || 0), 0)) } };
     }),
     reminder: (docs.log && docs.log.cal) || null, // the last reminder the agent set on the site
+    readOnSite: Object.entries((docs.settings?.mail || {}).seen || {}).map(([key, v]) => ({ key: cleanText(key, 60), at: v?.at || null })).sort((a, b) => (a.at || '').localeCompare(b.at || '')).slice(-6),
     recentDecisions: entries.slice(-6).map(e => ({ at: e.at, action: e.action || (e.status === 'sent' ? 'mail' : 'wait'), topic: e.topic || null, route: e.route || null, status: e.status, why: cleanText(e.why, 300) })),
     noteFromLastRun: lastPlan ? { at: lastPlan.at, plan: cleanText(lastPlan.plan, 300) } : null,
   };
@@ -200,14 +201,19 @@ function draftState(docs, left, last, now) {
   return { ...d, approved: String((((docs.settings || {}).mail || {}).ok || {})[d.key] || '') > d.at };
 }
 
+/** Notifications she already read on the site (settings.mail.seen). No mail goes out for them, unless she asked for both. */
+function seenOf(st) {
+  return st.mailUnread === false ? {} : Object.fromEntries(Object.entries((st.mail || {}).seen || {}).map(([k, v]) => [k, (v && v.at) || '']));
+}
+
 /**
  * The mails her settings call for right now, at most one per topic. Nothing here is a judgment call, except
  * 'maaser:remind': there the agent decides whether today is a good day (optional: true).
- * key marks a mail as done, so it goes out once: agent-log.sent[key], or settings.mail.hold[key] ("don't send" on the site).
+ * key marks a mail as done, so it goes out once: agent-log.sent[key], settings.mail.seen[key] (read on the site), or settings.mail.hold[key] ("don't send" on the site).
  */
 export function mailsView(docs, now = new Date()) {
   const st = settingsOf(docs), P = mailPrefs(st), t = ilParts(now), ym = `${t.y}-${p2(t.m)}`, today = dayNum(t);
-  const log = docs.log || {}, sent = log.sent || {}, hold = (st.mail || {}).hold || {};
+  const log = docs.log || {}, sent = log.sent || {}, hold = { ...seenOf(st), ...((st.mail || {}).hold || {}) };
   const done = { ...hold, ...sent };
   const handled = prefix => Object.keys(done).filter(k => k.startsWith(prefix)).map(k => +k.slice(prefix.length)).filter(n => n > 0);
   const old = (log.entries || []).filter(e => e.status === 'sent' && isMaaser(e) && !e.key); // before keys existed

@@ -214,6 +214,14 @@ test('reminder: for every user, one at a time, on a fitting date, and the mail t
   assert.equal(find(base({ ...REMIND, hold: { 'cal:2026-12-31': 'x' } }, { log: { cal } })).reminder, undefined);
 });
 
+test('read on the site: no mail, a higher percent still goes out, and she can ask for both', () => {
+  const mail = { living: { on: true, steps: [70, 90] }, seen: { 'living:2026-12:90': { at: '2026-12-21T10:00:00Z', s: 'x' } } };
+  assert.deepEqual(keys(base(mail)), []);
+  assert.equal(guardrails(base(mail), NOW, {}, 'living:2026-12:90').blocks[0].rule, 'not-due');
+  assert.deepEqual(keys(base({ ...mail, seen: { 'living:2026-12:70': { at: 'x' } } })), ['living:2026-12:90']);
+  assert.deepEqual(keys(base(mail, { settings: { mailUnread: false } })), ['living:2026-12:90']);
+});
+
 test('next check: the chosen date is kept, but never holds back a mail she asked for, and a change wakes the agent', () => {
   const quiet = (next, more = {}, mail = {}) => { const d = base({ ...REMIND, ...mail }, more); d.log = { ...d.log, next: { date: next, why: 'x', state: stateKey(base(REMIND), NOW) } }; return d; };
   assert.equal(dueView(base(REMIND), NOW).check, true);
