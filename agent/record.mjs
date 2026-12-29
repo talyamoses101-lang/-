@@ -13,7 +13,7 @@ import { readFileSync, appendFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { guardrails, cleanText, reminderView, actionsView, maaserView, nextOk, stateKey, dueView, makePlan, strayNumbers } from './lib.mjs';
+import { guardrails, cleanText, reminderView, actionsView, maaserView, nextOk, stateKey, dueView, siteBlocks, makePlan, strayNumbers } from './lib.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixtureRun = process.argv.includes('--fixture');
@@ -46,7 +46,7 @@ if (cmd === 'check-send') {
   console.log('SEND_OK ' + g.to);
 } else if (cmd === 'seen') {
   const { docs, account, now, db, uid } = await load();
-  const d = dueView(docs, now);
+  const d = dueView(docs, now, account);
   if (d.check) { console.log('STOP: צריך בדיקה מלאה: ' + d.why); process.exit(3); }
   if (db) await db.collection('users').doc(uid).collection('budget').doc('agent-log').set({ _k: 'agent-log', lastRun: now.toISOString() }, { merge: true });
   console.log('SEEN: ' + d.why);
@@ -75,8 +75,8 @@ if (cmd === 'check-send') {
   }
   let plan = null;
   if (action === 'plan') {
-    const g = guardrails(docs, now, account);
-    if (g.blocks.length) throw new Error('plan not allowed: ' + g.blocks[0].why);
+    const b = siteBlocks(docs, now, account);
+    if (b.length) throw new Error('plan not allowed: ' + b[0].why);
     plan = makePlan(docs, now, d.proposal);
     const odd = strayNumbers(docs, now, plan);
     if (odd.length && !process.argv.includes('--numbers-checked')) throw new Error('these numbers are not in the data: ' + odd.join(', ') + '. Check how you got each one. If all are right, run again with --numbers-checked');

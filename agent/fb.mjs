@@ -6,6 +6,7 @@
 import { initializeApp, cert, applicationDefault } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
+import { agentOn, pickUsers } from './lib.mjs';
 
 // Accepts the key in any of these forms (settings screens often refuse multi-line values):
 //   FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY  (two one-line values copied from the JSON file)
@@ -68,16 +69,14 @@ export async function loadUser(uidArg) {
   return { db, uid: u.uid, docs, account: { email: u.email, owner } };
 }
 
-// Users who turned on automatic mails (settings.emailAuto). At most `max` per run, so a fault can't mail everyone.
+// Who the agent works for: users who turned on mails (settings.emailAuto), and users for whom it only prepares things
+// on the site (agentOn in lib.mjs). At most `max` per run, so a fault can't reach everyone: the owner and mails come first.
 export async function activeUsers(max = 25) {
   const { db } = connect();
   const out = [];
   for (const ref of await db.collection('users').listDocuments()) {
-    if (out.length >= max) break;
-    const st = (await ref.collection('budget').doc('settings').get()).data();
-    if (!st || st.emailAuto !== true) continue;
-    const owner = !!ownerUid() && ref.id === ownerUid();
-    out.push({ uid: ref.id, owner, hasAddress: !!(owner ? (st.emailTo || st.accountEmail) : st.accountEmail) });
+    const st = (await ref.collection('budget').doc('settings').get()).data(), owner = !!ownerUid() && ref.id === ownerUid();
+    if (st) out.push({ uid: ref.id, owner, mails: st.emailAuto === true, site: agentOn(st, owner), hasAddress: !!(owner ? (st.emailTo || st.accountEmail) : st.accountEmail) });
   }
-  return out;
+  return pickUsers(out, max);
 }

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { settingsView, maaserView, donationsView, historyView, guardrails, mailsView, mailPrefs, scheduleView, monthCalc, goalsState, cleanText, isShabbat, actionsView, reminderView, dueView, stateKey, nextOk, planView, makePlan, strayNumbers } from './lib.mjs';
+import { settingsView, maaserView, donationsView, historyView, guardrails, mailsView, mailPrefs, scheduleView, monthCalc, goalsState, cleanText, isShabbat, actionsView, reminderView, dueView, stateKey, nextOk, planView, makePlan, strayNumbers, siteBlocks, pickUsers, agentOn } from './lib.mjs';
 
 const fx = name => { const f = JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url))); return [f.docs, new Date(f.now), f.account]; };
 
@@ -198,7 +198,7 @@ test('reminder: for every user, one at a time, on a fitting date, and the mail t
   const rule = (d, date, acc = {}, now = NOW) => reminderView(d, now, acc, date).blocks.map(b => b.rule);
   const d = (settings, log) => base(REMIND, { settings, log });
   assert.deepEqual(rule(d(), '2026-12-30', { owner: false }), []);
-  assert.deepEqual(rule(d({ emailAuto: false }), '2026-12-30'), ['emailAuto-off']);
+  assert.deepEqual(rule(d({ agent: false }), '2026-12-30'), ['agent-off']);
   for (const bad of ['2026-12-22', '2027-01-01', '2026-13-40', 'x', '']) assert.deepEqual(rule(d(), bad), ['bad-date']);
   assert.deepEqual(rule(d(), '2026-12-26'), ['quiet-date']); // Shabbat
   const cal = { date: '2026-12-31', at: '2026-12-10T07:00:00Z' };
@@ -297,4 +297,29 @@ test('an injection in "something changed" reaches the agent only as data', () =>
   const v = planView(d, n);
   assert.deepEqual([v.note.text_untrusted, v.note.removedSuspiciousText], ['', true]);
   assert.equal(guardrails(d, n).to, 'kis.test.student@gmail.com');
+});
+
+// ---------- on the site without mails ----------
+test('mails off: the agent still prepares the month and a reminder on the site, and no mail can go out', () => {
+  const [d, n] = pfx(); d.settings.emailAuto = false;
+  const a = actionsView(d, n);
+  assert.deepEqual([a.plan.allowed, a.send.must, a.send.youDecide, a.draft.allowed, guardrails(d, n).maySendNow], [true, [], [], false, false]);
+  assert.equal(dueView(d, n).check, true);
+  d.log.plan = { month: '2027-01', at: '2026-12-28T07:00:00Z' }; // prepared, and all the ma'aser was given: nothing to do
+  assert.equal(dueView(d, n).check, false);
+  d.settings.mail = { living: { on: true, steps: [50] } }; // a mail that waits does not wake it either
+  assert.equal(dueView(d, n).check, false);
+});
+
+test('she can stop the agent on the site, and it is separate from mails', () => {
+  const [d, n] = pfx(); d.settings.agent = false; d.settings.mail = { living: { on: true, steps: [50] } };
+  const a = actionsView(d, n);
+  assert.deepEqual([a.plan.allowed, siteBlocks(d, n)[0].rule, a.send.must], [false, 'agent-off', ['maaser:2026:100', 'living:2026-12:50']]);
+});
+
+test('another user is read only after she opened the agent page or turned on mails', () => {
+  assert.deepEqual([{}, { agentSeen: 'x' }, { emailAuto: true }, { agentSeen: 'x', agent: false }].map(s => agentOn(s, false)), [false, true, true, false]);
+  assert.equal(agentOn({}, true), true);
+  const u = (uid, owner, mails, site) => ({ uid, owner, mails, site });
+  assert.deepEqual(pickUsers([u('a', false, false, true), u('b', false, false, false), u('c', false, true, true), u('o', true, false, true), u('m', false, true, false)], 3).map(x => x.uid), ['o', 'c', 'm']);
 });

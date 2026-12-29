@@ -75,6 +75,22 @@ const dayNum = (t) => Date.UTC(t.y, t.m - 1, t.d) / 864e5;
 // Each function below is one "tool" the agent can call (agent/tools.mjs). None of them decides anything:
 // they only return data. Only guardrails() can block a send, and only for safety reasons the user set.
 
+/**
+ * Does the agent prepare things for her ON THE SITE (a plan for the month, a reminder)? No approval is needed, and it has
+ * nothing to do with mails (emailAuto). Always for the owner. Another user's data is read only once she has opened the agent
+ * page, which says that the agent goes over it (settings.agentSeen), or if she turned on mails. agent: false = she stopped it.
+ */
+export const agentOn = (st, owner = true) => (st || {}).agent !== false && (owner || (st || {}).emailAuto === true || !!(st || {}).agentSeen);
+/** The users of one run, the owner first and then whoever turned on mails. */
+export const pickUsers = (users, max = 25) => users.filter(u => u.mails || u.site).sort((a, b) => b.owner - a.owner || b.mails - a.mails).slice(0, max);
+/** Why the agent may not leave anything on the site now. Mails have their own rules, in guardrails(). */
+export function siteBlocks(docs, now = new Date(), account = {}) {
+  const s = settingsView(docs, account), blocks = [];
+  if (!s.agent) blocks.push({ rule: 'agent-off', why: 'היא הפסיקה את ההצעות באתר, או שעוד לא נכנסה למסך הסוכן' });
+  if (s.quietShabbat && isShabbat(now)) blocks.push({ rule: 'shabbat', why: 'שבת או חג, והמשתמשת ביקשה שקט' });
+  return blocks;
+}
+
 /** The user's reminder settings (what she allowed the agent to do). */
 export function settingsView(docs, account = {}) {
   const st = settingsOf(docs);
@@ -82,7 +98,7 @@ export function settingsView(docs, account = {}) {
   // store as accountEmail only when Google verified it. A typed address (emailTo) is ignored for her.
   const to = String((account.owner === false ? st.accountEmail : st.emailTo || account.email || st.accountEmail) || '').trim();
   return {
-    emailAuto: st.emailAuto === true, emailOnAt: st.emailOnAt || null, emailOffAt: st.emailOffAt || null,
+    agent: agentOn(st, account.owner !== false), emailAuto: st.emailAuto === true, emailOnAt: st.emailOnAt || null, emailOffAt: st.emailOffAt || null,
     mail: mailPrefs(st),
     quietShabbat: st.quietShabbat !== false, sendHour: st.sendHour,
     to: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) ? to : null,
@@ -339,9 +355,7 @@ export const CAL_AHEAD = 14, CAL_GAP = 7;
 export function reminderView(docs, now = new Date(), account = {}, date = null) {
   const s = settingsView(docs, account), m = maaserView(docs, now), today = dayNum(ilParts(now)), cal = (docs.log || {}).cal;
   const maxDay = Math.min(today + CAL_AHEAD, today + m.daysToPeriodEnd), h = +scheduleView(docs, now).sendHour.slice(0, 2);
-  const blocks = [], stop = (rule, why) => blocks.push({ rule, why });
-  if (!s.emailAuto) stop('emailAuto-off', 'הסוכן כבוי בהגדרות');
-  if (s.quietShabbat && isShabbat(now)) stop('shabbat', 'שבת או חג, והמשתמשת ביקשה שקט');
+  const blocks = siteBlocks(docs, now, account), stop = (rule, why) => blocks.push({ rule, why });
   if (!s.mail.maaser.on || s.mail.maaser.freq === 'never') stop('topic-off', 'היא לא רוצה תזכורות קבועות על המעשר');
   if (m.left < 0.5) stop('nothing-left', 'אין מעשר שנשאר לתרום');
   if (maxDay <= today) stop('period-over', 'היום הוא היום האחרון של השנה');
@@ -366,7 +380,7 @@ export function actionsView(docs, now = new Date(), account = {}) {
     send: { must: g.blocks.length ? [] : open.filter(k => !v.mails.find(m => m.key === k).optional), youDecide: g.blocks.length ? [] : open.filter(k => v.mails.find(m => m.key === k).optional), blocks: g.blocks, waiting: v.waiting },
     draft: { allowed: !draftWhy, ...(draftWhy ? { why: draftWhy } : { key: 'maaser:remind' }) },
     reminder: { allowed, from, to, why: blocks.map(b => b.why) },
-    plan: (({ todo, month, why }) => ({ allowed: todo && !g.blocks.length, month, why }))(planView(docs, now)),
+    plan: (({ todo, month, why }, b) => ({ allowed: todo && !b.length, month, why: b.length ? b[0].why : why }))(planView(docs, now), siteBlocks(docs, now, account)),
     nextCheck: nextRange(docs, now),
   };
 }
@@ -390,13 +404,14 @@ export function stateKey(docs, now = new Date()) {
  * Does she need a full check today? The daily run asks this first. The date the agent chose (agent-log.next) only
  * postpones its own decision: a mail she asked for, or a draft she approved, is never held back by it.
  */
-export function dueView(docs, now = new Date()) {
+export function dueView(docs, now = new Date(), account = {}) {
   const next = (docs.log || {}).next || null, today = dayStr(dayNum(ilParts(now))), plan = next && { date: next.date, why: next.why || '' };
   const yes = why => ({ check: true, why, plan });
+  const mails = settingsOf(docs).emailAuto === true, pl = siteBlocks(docs, now, account).length ? { todo: false } : planView(docs, now);
+  if (!mails && !pl.todo && !reminderView(docs, now, account).allowed) return { check: false, why: 'המיילים כבויים, ואין עכשיו מה להכין באתר', plan };
   if (!next || !parseDay(next.date)) return yes('עוד לא נקבע מועד לבדיקה');
   if (next.date <= today) return yes('הגיע המועד שנקבע');
-  if (mailsView(docs, now).mails.some(m => !m.optional)) return yes('מחכה מייל שהיא ביקשה או אישרה');
-  const pl = planView(docs, now);
+  if (mails && mailsView(docs, now).mails.some(m => !m.optional)) return yes('מחכה מייל שהיא ביקשה או אישרה');
   if (pl.todo) return yes(pl.why);
   if (next.state !== stateKey(docs, now)) return yes('המעשר או ההגדרות השתנו מאז הבדיקה הקודמת');
   return { check: false, why: `הבדיקה הבאה נקבעה ל־${next.date}`, plan };
