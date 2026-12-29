@@ -34,7 +34,7 @@ export function renderEmail({ subject, paragraphs }, m) {
   if (m.draft === 'approved') ({ subject, paragraphs } = m.words); // exactly the words she approved
   const paras = (paragraphs && paragraphs.length ? paragraphs : m.text).map(p => String(p).trim()).filter(Boolean);
   subject = String(subject || m.subject).trim();
-  const rem = m.reminder && m.route !== 'thanks' ? { link: m.reminder.link, day: +m.reminder.date.slice(8) + '.' + +m.reminder.date.slice(5, 7) } : null;
+  const rem = m.later ? { link: m.later.link, day: +m.later.date.slice(8) + '.' + +m.later.date.slice(5, 7) } : null;
   const url = SITE + '/' + m.cta[1];
   const html = `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"></head><body style="margin:0;padding:0;background:#f3f4f5;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f3f4f5" style="background:#f3f4f5;" dir="rtl"><tr><td align="center" style="padding:24px 12px;">

@@ -228,8 +228,6 @@ export function mailsView(docs, now = new Date()) {
     const step = m.owed ? stepDue(P.maaser.steps, pct, was) : null;
     const card = { kicker: `מעשר ${m.year}`, hero: nis(m.left), caption: `נשאר לתרום · ${m.daysToPeriodEnd} ימים לסוף השנה`, share: m.owed ? m.given / m.owed : 0, cta: ['לרשום תרומה', '#donate'],
       facts: { owed: ils(m.owed), given: ils(m.given), left: ils(m.left), pct: Math.floor(pct), daysToPeriodEnd: m.daysToPeriodEnd } };
-    const rem = reminderOf(docs, now, m.left);
-    if (rem) card.reminder = { date: rem.date, link: calendarLink(rem.date, scheduleView(docs, now).sendHour) }; // the mail carries the add-to-calendar link
     const last = [...[...Object.entries(hold), ...Object.entries(sent)].filter(([k]) => k.startsWith('maaser:')).map(([, at]) => at), ...old.map(e => e.at)].filter(Boolean).sort().pop();
     const since = last ? today - dayNum(ilParts(new Date(last))) : null, every = FREQ_DAYS[P.maaser.freq] || (P.maaser.freq === 'never' ? null : 14);
     if (step === 100) add(base + 100, 'maaser', 'thanks', { ...card, hero: nis(m.owed), caption: `כל המעשר של ${m.year} נתרם`, share: 1, cta: ['לראות את התרומות', '#donate'], because: 'כי בחרת מייל כשכל המעשר נתרם', subject: `כל המעשר של ${m.year} נתרם. תודה!`, text: ['סיימת את כל המעשר של השנה. כל הכבוד!'] });
@@ -271,6 +269,7 @@ export function mailsView(docs, now = new Date()) {
       rows: [['נכנס', nis(r.inc)], ['שכר דירה וקבועות', nis(r.rent)], ['מעשר', nis(r.maaser)], ['קופת המחיה', nis(r.livAll)], ['הוצאות משתנות', nis(r.vari)]], cta: ['למסך החודש', '#month'], because: wk ? 'כי בחרת סיכום שבועי' : 'כי בחרת סיכום חודשי',
       subject: wk ? `${name} עד עכשיו` : `הסיכום של ${name}`, text: [wk ? 'ככה נראה החודש עד עכשיו.' : `ככה נראה ${name}.`], facts: { income: ils(r.inc), out: ils(r.exp), saved: ils(r.save) } });
   }
+  for (const m of out) { const l = laterOf(docs, now, m); if (l) m.later = l; }
   return { mails: out, waiting };
 }
 
@@ -316,9 +315,23 @@ export function reminderOf(docs, now, left) {
 }
 
 /** A Google Calendar link with the event filled in. Nothing is added until she presses Save there. */
-export function calendarLink(date, hour) {
+export function calendarLink(date, hour, text = LATER.maaser[0], page = LATER.maaser[1]) {
   const d = date.replace(/-/g, ''), h = p2(+String(hour).slice(0, 2));
-  return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: 'לתרום את יתרת המעשר', dates: `${d}T${h}0000/${d}T${h}1500`, ctz: TZ, details: 'לרשום תרומה: https://budget-ad361.web.app/#donate' });
+  return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text, dates: `${d}T${h}0000/${d}T${h}1500`, ctz: TZ, details: 'https://budget-ad361.web.app/#' + page });
+}
+
+// "Add to calendar" in a mail or a notification: what the event says and which page it opens. Same as LATER on the site.
+export const LATER = { maaser: ['לתרום את יתרת המעשר', 'donate'], living: ['לעבור על קופת המחיה', 'wallet'], month: ['לעבור על ההוצאות של החודש', 'month'], report: ['לעבור על הסיכום', 'month'] };
+/** The link for one mail: the date the agent's reminder is set for, or else tomorrow (after Shabbat or a holiday if she wants quiet). */
+function laterOf(docs, now, mail) {
+  if (mail.route === 'thanks' || !LATER[mail.topic]) return null; // good news only: nothing to do later
+  const st = settingsOf(docs), hour = scheduleView(docs, now).sendHour, t = ilParts(now);
+  const rem = mail.topic === 'maaser' && reminderOf(docs, now, maaserView(docs, now).left);
+  let n = dayNum(t) + 1;
+  if (st.quietShabbat !== false) while (isHolyDay(n) || (isHolyDay(n + 1) && +hour.slice(0, 2) >= 15)) n++;
+  const date = rem ? rem.date : dayStr(n);
+  if (mail.topic === 'maaser' && date > `${t.y}-12-31`) return null; // too late for this year's ma'aser
+  return { date, link: calendarLink(date, hour, ...LATER[mail.topic]) };
 }
 
 /** May the agent set one ma'aser reminder for this date (YYYY-MM-DD)? Without a date: in general. */

@@ -207,11 +207,24 @@ test('reminder: for every user, one at a time, on a fitting date, and the mail t
   // a mail this week does not rule out a reminder: that is the point of having another action
   assert.deepEqual(rule(d({}, { sent: { 'maaser:remind': '2026-12-21T07:00:00Z' } }), '2026-12-31'), []);
   const { renderEmail } = await import('./email.mjs');
-  assert.doesNotMatch(renderEmail({}, find(d())).htmlBody, /calendar\.google/);
+  assert.equal(find(d()).later.date, '2026-12-23'); // no reminder: tomorrow
   const m = find(d({}, { cal }));
-  assert.equal(new URL(m.reminder.link).searchParams.get('dates'), '20261231T090000/20261231T091500');
+  assert.equal(new URL(m.later.link).searchParams.get('dates'), '20261231T090000/20261231T091500');
   assert.match(renderEmail({}, m).htmlBody, /calendar\.google/); assert.match(renderEmail({}, m).body, /31\.12/);
-  assert.equal(find(base({ ...REMIND, hold: { 'cal:2026-12-31': 'x' } }, { log: { cal } })).reminder, undefined);
+  assert.equal(find(base({ ...REMIND, hold: { 'cal:2026-12-31': 'x' } }, { log: { cal } })).later.date, '2026-12-23');
+});
+
+test('add to calendar: on every mail that leaves something to do, not on good news, never on Shabbat or after the year', () => {
+  const all = { living: { on: true, steps: [90] }, month: { on: true, steps: [90] }, goals: { on: true }, report: { on: true, every: 'week' } };
+  const goals = [{ id: 'a', name: 'x', target: 10 }], at = (mail, now, more) => Object.fromEntries(mailsView(base(mail, more), now).mails.map(m => [m.key.split(':')[0], m.later && m.later.date]));
+  assert.deepEqual(at(all, NOW, { settings: { goals } }), { living: '2026-12-23', month: '2026-12-23', goal: undefined, report: '2026-12-23' });
+  const fri = new Date('2026-12-25T06:52:00Z');
+  assert.equal(at({ living: all.living }, fri).living, '2026-12-27');
+  assert.equal(at({ living: all.living }, fri, { settings: { quietShabbat: false } }).living, '2026-12-26');
+  const m = { maaser: { on: true, freq: 'never', steps: [100], end: true } };
+  assert.equal(at(m, new Date('2026-12-30T06:52:00Z')).maaser, '2026-12-31');
+  assert.equal(at(m, new Date('2026-12-31T06:52:00Z')).maaser, undefined);
+  assert.equal(at(m, NOW, { items: [{ kind: 'donation', amt: 800, date: '2026-12-10' }] }).maaser, undefined); // all given: thanks
 });
 
 test('read on the site: no mail, a higher percent still goes out, and she can ask for both', () => {

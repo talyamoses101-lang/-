@@ -15,7 +15,7 @@
 - נתיב: `users/{uid}/budget/{docId}`. כל מסמך כולל שדה `_k` עם המזהה שלו.
 - מסמך `settings`: `cats`, `rent`, `maaserPct`, `goals`, `donOpen`, וגם:
   `mail` (על מה לקבל מיילים, הבחירה המפורטת רק בעמוד ההגדרות; מסך הסוכן מדליק ומכבה את אותם ערכים):
-  `{maaser:{on,freq,steps,end,skip:{y,s}}, living:{on,steps}, month:{on,steps}, goals:{on,skip}, report:{on,every}, hold:{key:at}}`. `steps` באחוזים. `skip` = מה שכבר קרה כשהנושא הודלק. `hold` = מיילים שהיא בחרה לא לשלוח. `ok:{key:at}` = טיוטות של הסוכן שהיא אישרה. `hold['cal:DATE']` = תזכורת שהיא הסתירה. `seen:{key:{at,s}}` = התראות שהיא קראה בפעמון באתר (`notes()`), ועליהן לא נשלח מייל.
+  `{maaser:{on,freq,steps,end,skip:{y,s}}, living:{on,steps}, month:{on,steps}, goals:{on,skip}, report:{on,every}, hold:{key:at}}`. `steps` באחוזים. `skip` = מה שכבר קרה כשהנושא הודלק. `hold` = מיילים שהיא בחרה לא לשלוח. `ok:{key:at}` = טיוטות של הסוכן שהיא אישרה. `hold['cal:DATE']` = תזכורת שהיא הסתירה. `seen:{key:{at,s,k}}` = התראות שהיא קראה בפעמון באתר (`notes()`), ועליהן לא נשלח מייל. הקישור ״הוספה ליומן״ בפעמון ובמיילים: `LATER` באתר וב־`agent/lib.mjs`, משנים יחד.
   מה שחסר ב־`mail` נלקח מההגדרות הישנות `remindFreq` ו־`alertPct`, **חייבים להמשיך לקרוא אותן**. ההודעה במסך ״החודש״ משתמשת ב־`mail.living.steps`.
   החישוב "איזה מייל מחכה" נמצא בשני מקומות, `dueMails()` באתר ו־`mailsView()` ב־`agent/lib.mjs`. משנים את שניהם יחד.
   `saveGoal` (% יעד חיסכון, 0 = אין), `alertPct` (ישן: סף התראה לקופת המחיה),

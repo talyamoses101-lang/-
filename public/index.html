@@ -52,7 +52,7 @@ a.btn{text-decoration:none}
 .sl a.on{background:var(--ink);color:#fff}
 .sl .ei{width:22px;display:grid;place-items:center}
 .bellb{position:relative}.bellb i{position:absolute;top:-6px;inset-inline-start:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--green);color:#fff;font:700 12px/20px Rubik,Arial,sans-serif;text-align:center}.bellb i[hidden]{display:none}
-.nt{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line)}.nt:last-of-type{border:0}.nt .ic3{width:40px;height:40px;border-radius:12px;flex:none}.nt a{color:inherit}
+.nt{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line)}.nt:last-of-type{border:0}.nt .ic3{width:40px;height:40px;border-radius:12px;flex:none}.nta{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.nta .btn{display:inline-flex;align-items:center;gap:6px;background:transparent;color:var(--ink);border-color:var(--line);text-decoration:none;font-size:14px;min-height:40px;padding:6px 14px}
 .sl .sep{height:1px;background:var(--line);margin:8px 4px}
 .new{font-size:11px;background:var(--mint);color:var(--ink);border-radius:999px;padding:1px 8px;margin-inline-start:auto;font-weight:500}
 .sl a.on .new{background:var(--green);color:#fff}
@@ -699,7 +699,7 @@ const mailTo=()=>S.settings.emailTo||(fbUser&&fbUser.email)||'';
 const typedTo=()=>!fbUser||!!(S.settings.emailTo&&S.settings.emailTo!==fbUser.email);
 /* ---------- mail choices ----------
    settings.mail: {maaser:{on,freq,steps,end,skip:{y,s}}, living:{on,steps}, month:{on,steps}, goals:{on,skip:[ids]}, report:{on,every}, hold:{key:at}}
-   steps are percents. skip: what had already happened when she turned it on, so no mail comes for it. hold: mails she chose not to send. ok: drafts of the agent she approved, {key:at}. hold['cal:DATE']: a reminder she hid. seen: notifications she read on the site, {key:{at,s}}.
+   steps are percents. skip: what had already happened when she turned it on, so no mail comes for it. hold: mails she chose not to send. ok: drafts of the agent she approved, {key:at}. hold['cal:DATE']: a reminder she hid. seen: notifications she read on the site, {key:{at,s,k}}.
    How many mails is chosen only inside each topic; there is no general limit.
    The rules of what is due are the same as mailsView() in agent/lib.mjs. Change both together. */
 const MT=[
@@ -857,8 +857,16 @@ function stopMail(){editSet(s=>{s.emailAuto=false;s.emailOffAt=new Date().toISOS
 
 /* The reminder the agent set (agent-log.cal), as reminderOf() in agent/lib.mjs. The link opens her own calendar with the event filled in. */
 function agentRem(){const c=S.log&&S.log.cal,D=donSum();return c&&/^\d{4}-\d{2}-\d{2}$/.test(c.date||'')&&c.date>=todayStr&&D.owedY-D.givenY>=.5&&!((S.settings.mail||{}).hold||{})['cal:'+c.date]?c:null}
-function calLink(date){const d=date.replace(/-/g,''),h=String(parseInt(S.settings.sendHour||'09:00',10)||9).padStart(2,'0');
-  return 'https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:'לתרום את יתרת המעשר',dates:`${d}T${h}0000/${d}T${h}1500`,ctz:'Asia/Jerusalem',details:'לרשום תרומה: https://budget-ad361.web.app/#donate'})}
+/* What an event from "add to calendar" says, and which page it opens. Same as LATER in agent/lib.mjs. */
+const LATER={maaser:['לתרום את יתרת המעשר','donate'],living:['לעבור על קופת המחיה','wallet'],month:['לעבור על ההוצאות של החודש','month'],report:['לעבור על הסיכום','month'],draft:['לעבור על הטיוטה של הסוכן','agent']};
+/* Tomorrow, or after Shabbat or a holiday if she wants quiet. For the ma'aser: the agent's date if there is one, and never after the year ends. */
+function laterLink(k){
+  const L=LATER[k],R=k==='maaser'&&agentRem(),h=parseInt(S.settings.sendHour||'09:00',10)||9,d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,12),nx=()=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+1,12);
+  if(!L)return'';if(S.settings.quietShabbat!==false)while(isHoly(d)||isHoly(nx())&&h>=15)d.setDate(d.getDate()+1);
+  const s=R?R.date:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  return k==='maaser'&&s>now.getFullYear()+'-12-31'?'':calLink(s,...L)}
+function calLink(date,text=LATER.maaser[0],page=LATER.maaser[1]){const d=date.replace(/-/g,''),h=String(parseInt(S.settings.sendHour||'09:00',10)||9).padStart(2,'0');
+  return 'https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text,dates:`${d}T${h}0000/${d}T${h}1500`,ctz:'Asia/Jerusalem',details:'https://budget-ad361.web.app/#'+page})}
 function remCard(c){const D=donSum(),a=c.date.split('-');
   return `<div class="panel nextm" style="border-color:var(--green)"><span class="ic3">${ic('bell',22)}</span><div><b>תזכורת ${c.date===todayStr?'להיום':'ל־'+(+a[2])+'.'+(+a[1])}: לתרום את יתרת המעשר</b><div class="small mute">נשארו ${ils(D.owedY-D.givenY)}. הסוכן קבע את המועד.</div></div><a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(calLink(c.date))}">הוספה ליומן שלי</a><button class="ghost" data-calx="${esc(c.date)}">להסתיר</button></div>`}
 /* The agent's draft: approve it (it goes out at the next daily run, in these words) or refuse it (counts as "don't send"). */
@@ -873,20 +881,20 @@ function notes(){
   if(!ready)return[];
   const seen=(S.settings.mail||{}).seen||{},out=[],R=agentRem(),PG={maaser:'donate',living:'wallet',month:'month',goals:'goals',report:'month'};
   for(const m of dueMails().out){
-    if(m.draft==='pending')out.push({key:'draft:'+S.log.draft.at,i:'pen',s:'טיוטה מחכה לאישור שלך',c:m.words.subject,go:'agent'});
-    else if(m.key!=='maaser:remind'){const x=sample(m.k,m.p,m);out.push({key:m.key,i:MT.find(t=>t.k===m.k).i,s:x.s,c:x.h+' '+x.c,go:PG[m.k]})}}
-  if(R&&R.date===todayStr)out.push({key:'cal:'+R.date,i:'bell',s:'תזכורת להיום: לתרום את יתרת המעשר',c:'נשארו '+ils(donSum().owedY-donSum().givenY),go:'donate'});
+    if(m.draft==='pending')out.push({key:'draft:'+S.log.draft.at,i:'pen',s:'טיוטה מחכה לאישור שלך',c:m.words.subject,go:'agent',cal:laterLink('draft')});
+    else if(m.key!=='maaser:remind'){const x=sample(m.k,m.p,m);out.push({key:m.key,i:MT.find(t=>t.k===m.k).i,k:m.k,s:x.s,c:x.h+' '+x.c,go:PG[m.k],cal:m.p===100&&m.k==='maaser'?'':laterLink(m.k)})}}
+  if(R&&R.date===todayStr)out.push({key:'cal:'+R.date,i:'bell',s:'תזכורת להיום: לתרום את יתרת המעשר',c:'נשארו '+ils(donSum().owedY-donSum().givenY),go:'donate',cal:laterLink('maaser')});
   return out.filter(n=>!seen[n.key]);
 }
 function bellDlg(){
   const N=notes(),seen=(S.settings.mail||{}).seen||{},old=Object.values(seen).filter(v=>v&&v.s).sort((a,b)=>(b.at||'').localeCompare(a.at||'')).slice(0,5);
-  openDlg(`<h3 id="dlgT" style="margin-top:0">התראות</h3>${N.length?N.map(n=>`<div class="nt"><span class="ic3">${ic(n.i,20)}</span><div style="flex:1"><b>${esc(n.s)}</b><div class="small mute">${esc(n.c)}</div><a class="small" href="#${n.go}" data-close>לפתוח</a></div></div>`).join(''):'<p class="mute">אין התראות חדשות.</p>'}
-   ${old.length?`<p class="small mute" style="margin:16px 0 4px">קראת לאחרונה</p>${old.map(v=>`<div class="small mute" style="padding:4px 0">${esc(v.s)}</div>`).join('')}`:''}
+  openDlg(`<h3 id="dlgT" style="margin-top:0">התראות</h3>${N.length?N.map(n=>`<div class="nt"><span class="ic3">${ic(n.i,20)}</span><div style="flex:1"><b>${esc(n.s)}</b><div class="small mute">${esc(n.c)}</div><div class="nta"><a class="btn ghost" href="#${n.go}" data-close>לפתוח</a>${n.cal?`<a class="btn ghost" target="_blank" rel="noopener" href="${esc(n.cal)}">${ic('cal',16)} הוספה ליומן</a>`:''}</div></div></div>`).join(''):'<p class="mute">אין התראות חדשות.</p>'}
+   ${old.length?`<p class="small mute" style="margin:16px 0 4px">קראת לאחרונה</p>${old.map(v=>{const l=v.k&&laterLink(v.k);return `<div class="small mute" style="padding:4px 0">${esc(v.s)}${l?` · <a style="color:inherit" target="_blank" rel="noopener" href="${esc(l)}">הוספה ליומן</a>`:''}</div>`}).join('')}`:''}
    <p class="small mute" style="margin:16px 0 0">${S.settings.mailUnread===false?'המיילים נשלחים גם על התראות שקראת.':'מה שקראת כאן לא יישלח במייל.'} <a href="#settings" data-close>לשנות</a></p>
    <div class="acts2"><button class="ghost" data-close autofocus>סגירה</button></div>`);
   if(!N.length)return;
   const at=new Date().toISOString(),y=new Date(Date.now()-400*864e5).toISOString(),keep=Object.fromEntries(Object.entries(seen).filter(([k,v])=>k.startsWith('goal:')||(v&&v.at||'')>y));
-  editSet(s=>s.mail={...(s.mail||{}),seen:{...keep,...Object.fromEntries(N.map(n=>[n.key,{at,s:n.s}]))}});
+  editSet(s=>s.mail={...(s.mail||{}),seen:{...keep,...Object.fromEntries(N.map(n=>[n.key,{at,s:n.s,...(n.k&&n.cal?{k:n.k}:{})}]))}});
 }
 document.addEventListener('click',e=>{if(e.target.closest('[data-bell]'))bellDlg()});
 let logAll=false;
