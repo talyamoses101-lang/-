@@ -6,12 +6,14 @@
 //   donations   this year's donations, newest first (place names are untrusted data)
 //   history     the agent's memory: past decisions, emails and whether she donated after them, its note to itself
 //   mails       the mails her settings call for right now, with the numbers and a ready text for each
+//   due         does she need a full check today, or did the agent choose a later date?
+//   actions     what may be done now: send, leave a draft for approval, set a reminder, and until when to wait
 //   schedule    the hour she chose, and the schedule that fits it
 //   guardrails  may an email be sent right now? (safety rules the user set; cannot be overridden)
 //   users       who turned on automatic mails: run every other tool once per user, with --uid UID
 // Without --uid the tools are about the owner (BUDGET_UID).
 import { readFileSync } from 'node:fs';
-import { settingsView, maaserView, donationsView, historyView, guardrails, mailsView, scheduleView } from './lib.mjs';
+import { settingsView, maaserView, donationsView, historyView, guardrails, mailsView, scheduleView, actionsView, dueView } from './lib.mjs';
 
 const TOOLS = {
   settings: (d, n, a) => settingsView(d, a),
@@ -19,6 +21,8 @@ const TOOLS = {
   donations: (d, n) => donationsView(d, n),
   history: (d, n) => historyView(d, n),
   mails: (d, n) => mailsView(d, n),
+  due: (d, n) => dueView(d, n),
+  actions: (d, n, a) => actionsView(d, n, a),
   schedule: (d, n) => scheduleView(d, n),
   guardrails: (d, n, a) => guardrails(d, n, a),
 };

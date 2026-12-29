@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { settingsView, maaserView, donationsView, historyView, guardrails, mailsView, mailPrefs, scheduleView, monthCalc, goalsState, cleanText, isShabbat } from './lib.mjs';
+import { settingsView, maaserView, donationsView, historyView, guardrails, mailsView, mailPrefs, scheduleView, monthCalc, goalsState, cleanText, isShabbat, actionsView, reminderView, dueView, stateKey, nextOk } from './lib.mjs';
 
 const fx = name => { const f = JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url))); return [f.docs, new Date(f.now), f.account]; };
 
@@ -157,4 +157,73 @@ test('other users: at most 3 mails a day; the owner has no general cap', () => {
   assert.ok(guardrails(docs, now, { owner: false }).blocks.some(b => b.rule === 'daily-cap'));
   assert.ok(!guardrails(docs, now, {}).blocks.some(b => b.rule === 'daily-cap'));
   assert.ok(!guardrails(docs, new Date('2026-12-23T09:00:00Z'), { owner: false }).blocks.some(b => b.rule === 'daily-cap'));
+});
+
+// ---------- choosing an action, and when to check again ----------
+const REMIND = { maaser: { on: true, freq: 'week', steps: [100], end: false } };
+const draft = (more = {}) => ({ key: 'maaser:remind', at: '2026-12-20T06:52:00Z', subject: 'נוסח שלי', paragraphs: ['פסקה שלי'], left: 800, ...more });
+const find = (d, now = NOW) => mailsView(d, now).mails.find(m => m.key === 'maaser:remind');
+
+test('two topics on the same day: both go out, neither replaces the other', () => {
+  const d = base({ ...REMIND, maaser: { ...REMIND.maaser, end: true }, living: { on: true, steps: [90] } });
+  assert.deepEqual(actionsView(d, NOW).send.must, ['maaser:2026:end', 'living:2026-12:90']);
+  const e = base({ ...REMIND, living: { on: true, steps: [90] } });
+  assert.deepEqual([actionsView(e, NOW).send.must, actionsView(e, NOW).send.youDecide], [['living:2026-12:90'], ['maaser:remind']]);
+});
+
+test('a draft cannot be sent before she approves it, and then only in her approved words', async () => {
+  const { renderEmail } = await import('./email.mjs');
+  const wait = base(REMIND, { log: { draft: draft() } });
+  assert.equal(find(wait).draft, 'pending');
+  assert.equal(guardrails(wait, NOW, {}, 'maaser:remind').blocks[0].rule, 'awaiting-approval');
+  assert.equal(guardrails(wait, NOW).maySendNow, false);
+  assert.equal(actionsView(wait, NOW).draft.allowed, false);
+  assert.throws(() => renderEmail({}, find(wait)));
+  const ok = base({ ...REMIND, ok: { 'maaser:remind': '2026-12-21T10:00:00Z' } }, { log: { draft: draft() } });
+  assert.equal(guardrails(ok, NOW, {}, 'maaser:remind').maySendNow, true);
+  assert.deepEqual(actionsView(ok, NOW).send.must, ['maaser:remind']);
+  const out = renderEmail({ subject: 'אחר', paragraphs: ['אחר לגמרי'] }, find(ok));
+  assert.equal(out.subject, 'נוסח שלי');
+  assert.match(out.htmlBody, /פסקה שלי/); assert.doesNotMatch(out.htmlBody, /אחר לגמרי/);
+});
+
+test('a draft lapses: after a week, a changed amount, a refusal; an old approval does not cover a new draft', () => {
+  assert.equal(find(base(REMIND, { log: { draft: draft({ at: '2026-12-15T06:00:00Z' }) } })).draft, undefined);
+  assert.equal(find(base(REMIND, { log: { draft: draft({ left: 500 }) } })).draft, undefined);
+  assert.equal(find(base({ ...REMIND, hold: { 'maaser:remind': '2026-12-21T10:00:00Z' } }, { log: { draft: draft() } })), undefined);
+  assert.equal(find(base({ ...REMIND, ok: { 'maaser:remind': '2026-12-10T10:00:00Z' } }, { log: { draft: draft() } })).draft, 'pending');
+});
+
+test('reminder: for every user, one at a time, on a fitting date, and the mail then carries the calendar link', async () => {
+  const rule = (d, date, acc = {}, now = NOW) => reminderView(d, now, acc, date).blocks.map(b => b.rule);
+  const d = (settings, log) => base(REMIND, { settings, log });
+  assert.deepEqual(rule(d(), '2026-12-30', { owner: false }), []);
+  assert.deepEqual(rule(d({ emailAuto: false }), '2026-12-30'), ['emailAuto-off']);
+  for (const bad of ['2026-12-22', '2027-01-01', '2026-13-40', 'x', '']) assert.deepEqual(rule(d(), bad), ['bad-date']);
+  assert.deepEqual(rule(d(), '2026-12-26'), ['quiet-date']); // Shabbat
+  const cal = { date: '2026-12-31', at: '2026-12-10T07:00:00Z' };
+  assert.deepEqual(rule(d({}, { cal }), '2026-12-30'), ['has-reminder']);
+  assert.deepEqual(rule(base({ ...REMIND, hold: { 'maaser:remind': '2026-12-21T07:00:00Z' } }), '2026-12-30'), ['held']);
+  // a mail this week does not rule out a reminder: that is the point of having another action
+  assert.deepEqual(rule(d({}, { sent: { 'maaser:remind': '2026-12-21T07:00:00Z' } }), '2026-12-31'), []);
+  const { renderEmail } = await import('./email.mjs');
+  assert.doesNotMatch(renderEmail({}, find(d())).htmlBody, /calendar\.google/);
+  const m = find(d({}, { cal }));
+  assert.equal(new URL(m.reminder.link).searchParams.get('dates'), '20261231T090000/20261231T091500');
+  assert.match(renderEmail({}, m).htmlBody, /calendar\.google/); assert.match(renderEmail({}, m).body, /31\.12/);
+  assert.equal(find(base({ ...REMIND, hold: { 'cal:2026-12-31': 'x' } }, { log: { cal } })).reminder, undefined);
+});
+
+test('next check: the chosen date is kept, but never holds back a mail she asked for, and a change wakes the agent', () => {
+  const quiet = (next, more = {}, mail = {}) => { const d = base({ ...REMIND, ...mail }, more); d.log = { ...d.log, next: { date: next, why: 'x', state: stateKey(base(REMIND), NOW) } }; return d; };
+  assert.equal(dueView(base(REMIND), NOW).check, true);
+  assert.equal(dueView(quiet('2026-12-24'), NOW).check, false);
+  assert.equal(dueView(quiet('2026-12-24'), new Date('2026-12-24T06:52:00Z')).check, true);
+  assert.equal(dueView(quiet('2026-12-24', {}, { living: { on: true, steps: [90] } }), NOW).check, true);
+  assert.equal(dueView(quiet('2026-12-24', { items: [{ kind: 'donation', amt: 100, date: '2026-12-22' }] }), NOW).check, true);
+  const d = quiet('2026-12-24', { log: { draft: draft() } }); assert.equal(dueView(d, NOW).check, false);
+  d.settings.mail.ok = { 'maaser:remind': '2026-12-21T10:00:00Z' }; assert.equal(dueView(d, NOW).check, true);
+  assert.equal(nextOk(base(REMIND), NOW, '2026-12-29'), true);
+  for (const bad of ['2026-12-22', '2026-12-30', 'soon']) assert.equal(nextOk(base(REMIND), NOW, bad), false);
+  assert.equal(nextOk(base(REMIND), new Date('2026-12-29T06:52:00Z'), '2027-01-02'), false); // not past the end of the year while money is left
 });

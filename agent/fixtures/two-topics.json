@@ -1,0 +1,10 @@
+{
+  "note": "Synthetic data. The living fund passed 90% and money is still owed for ma'aser: both mails must go out.",
+  "now": "2026-12-22T06:52:00Z",
+  "account": { "email": "kis.test.student@gmail.com" },
+  "docs": {
+    "settings": { "maaserPct": 10, "rent": 1000, "emailAuto": true, "emailTo": "kis.test.student@gmail.com", "mail": { "maaser": { "on": true, "freq": "week", "steps": [100], "end": true }, "living": { "on": true, "steps": [90] } } },
+    "months": { "2026-12": { "income": 6000, "maaser": true, "livIn": 500, "items": [ { "kind": "living", "amt": 460, "cat": "סופר" }, { "kind": "donation", "amt": 200, "note": "בית תמחוי לדוגמה", "date": "2026-12-10" } ] } },
+    "log": { "entries": [] }
+  }
+}

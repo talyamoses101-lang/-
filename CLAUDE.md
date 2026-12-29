@@ -15,7 +15,7 @@
 - נתיב: `users/{uid}/budget/{docId}`. כל מסמך כולל שדה `_k` עם המזהה שלו.
 - מסמך `settings`: `cats`, `rent`, `maaserPct`, `goals`, `donOpen`, וגם:
   `mail` (על מה לקבל מיילים, הבחירה המפורטת רק בעמוד ההגדרות; מסך הסוכן מדליק ומכבה את אותם ערכים):
-  `{maaser:{on,freq,steps,end,skip:{y,s}}, living:{on,steps}, month:{on,steps}, goals:{on,skip}, report:{on,every}, hold:{key:at}}`. `steps` באחוזים. `skip` = מה שכבר קרה כשהנושא הודלק. `hold` = מיילים שהיא בחרה לא לשלוח.
+  `{maaser:{on,freq,steps,end,skip:{y,s}}, living:{on,steps}, month:{on,steps}, goals:{on,skip}, report:{on,every}, hold:{key:at}}`. `steps` באחוזים. `skip` = מה שכבר קרה כשהנושא הודלק. `hold` = מיילים שהיא בחרה לא לשלוח. `ok:{key:at}` = טיוטות של הסוכן שהיא אישרה. `hold['cal:DATE']` = תזכורת שהיא הסתירה.
   מה שחסר ב־`mail` נלקח מההגדרות הישנות `remindFreq` ו־`alertPct`, **חייבים להמשיך לקרוא אותן**. ההודעה במסך ״החודש״ משתמשת ב־`mail.living.steps`.
   החישוב "איזה מייל מחכה" נמצא בשני מקומות, `dueMails()` באתר ו־`mailsView()` ב־`agent/lib.mjs`. משנים את שניהם יחד.
   `saveGoal` (% יעד חיסכון, 0 = אין), `alertPct` (ישן: סף התראה לקופת המחיה),
@@ -29,7 +29,8 @@
   - חדשה: `split: {maaser, save, living}` באחוזים, סכום 100. המעשר והחלק לקופה נלקחים בדיוק כפי שנבחרו, גם אם מתג המעשר כבוי. החלק לקופה נכנס ליתרת קופת המחיה.
   - ישנה: `maaser: true/false` בלי `split`. מעשר באחוז מההגדרות, רק אם מתג המעשר של החודש דלוק. **חייבים להמשיך לקרוא את זה.**
 - `goals` הוא מערך של `{id, name, target, paid}`. החיסכון ממלא את היעדים לפי הסדר.
-- מסמך `agent-log` (נכתב על ידי הסוכן, האתר רק קורא): `{entries: [{id, at, route, to, subject, status: 'sent'|'stopped'|'skipped', why, considered: [{route, reason}], key, topic}], lastRun, sent: {key: at}}`. `sent` מונע שליחה כפולה.
+- מסמך `agent-log` (נכתב על ידי הסוכן, האתר רק קורא): `{entries: [{id, at, route, to, subject, action: 'mail'|'draft'|'reminder'|'wait' (חסר ברשומות ישנות), status: 'sent'|'done'|'stopped'|'skipped', why, considered: [{route, reason}], key, topic}], lastRun, sent: {key: at}, draft: {key, at, subject, paragraphs, left}, cal: {date, at}, next: {date, why, at, state}}`. `sent` מונע שליחה כפולה.
+  `draft` = הטיוטה האחרונה שמחכה לאישור (מתי היא עוד בתוקף: `draftState()` ב־`agent/lib.mjs` ו־`dueMails()` באתר, משנים יחד). `next` = מתי הסוכן בחר לבדוק שוב. `cal` = תזכורת לתאריך שמופיעה במסך הסוכן עם קישור להוספה ליומן (`reminderOf()` / `agentRem()`).
   `route` הוא `gentle`/`end`/`thanks`/`milestone`/`alert`/`goal`/`report`/`none`. נשמרות 50 הרשומות האחרונות.
 
 ## סוכן ההתראות
