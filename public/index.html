@@ -712,7 +712,8 @@ const MT=[
  {k:'goals',i:'target',n:'יעדי חיסכון',d:'כשהחיסכון מגיע לכל הסכום של היעד',go:'ליעדי החיסכון'},
  {k:'report',i:'chart',n:'סיכום קבוע',d:'מה נכנס, מה יצא וכמה נחסך',go:'למסך החודש'}];
 /* Older settings: remindFreq was the ma'aser reminder and alertPct the living-fund percent. New topics start off. */
-const mailOf=k=>{const st=S.settings,f=st.remindFreq||'2weeks';return{...{maaser:{on:f!=='never',freq:f==='never'?'2weeks':f,steps:[100],end:true},living:{on:false,steps:[+st.alertPct||90]},month:{on:false,steps:[100]},goals:{on:false},report:{on:false,every:'month'}}[k],...((st.mail||{})[k]||{})}};
+const mailPref=k=>{const st=S.settings,f=st.remindFreq||'2weeks';return{...{maaser:{on:f!=='never',freq:f==='never'?'2weeks':f,steps:[100],end:true},living:{on:false,steps:[+st.alertPct||90]},month:{on:false,steps:[100]},goals:{on:false},report:{on:false,every:'month'}}[k],...((st.mail||{})[k]||{})}};
+const mailOf=mailPref;
 const pList=(a,j=' ו־')=>{const s=a.map(x=>x+'%');return s.length<2?s.join(''):s.slice(0,-1).join(', ')+j+s[s.length-1]};
 let ownFor=null;
 function nowPct(k){
@@ -754,7 +755,8 @@ function setMail(k,patch,msg){
 const dnum=d=>Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);
 /* Read on the site (settings.mail.seen): counts as done, so no mail goes out, unless she asked for both. As seenOf() in agent/lib.mjs. */
 const seenKeys=()=>S.settings.mailUnread===false?{}:Object.fromEntries(Object.entries((S.settings.mail||{}).seen||{}).map(([k,v])=>[k,v&&v.at||'']));
-function dueMails(){
+// all: for the bell, which shows every topic, also one without mails.
+function dueMails(all){const mailOf=k=>all?{...mailPref(k),on:true}:mailPref(k);
   const L=S.log||{},hold={...seenKeys(),...((S.settings.mail||{}).hold||{})},done={...hold,...(L.sent||{})},out=[],c=calc(thisKey),y=now.getFullYear(),today=dnum(now);
   const old=(L.entries||[]).filter(e=>e.status==='sent'&&(!e.topic||e.topic==='maaser')&&!e.key),inY=e=>(e.at||'').startsWith(String(y));
   const handled=p=>Object.keys(done).filter(k=>k.startsWith(p)).map(k=>+k.slice(p.length)).filter(n=>n>0);
@@ -817,6 +819,7 @@ function vSettings(){
    <div class="fld"><label for="sPct">אחוז מעשר כספים</label><span class="unit"><input id="sPct" data-set="maaserPct" data-name="אחוז מעשר" type="number" inputmode="decimal" min="0" max="100" value="${P}"><b>%</b></span><p class="hint">חל על המשכורת בכל חודש.</p></div>
    <div class="fld"><label for="sGoal">יעד חיסכון מההכנסה</label><span class="unit"><input id="sGoal" data-set="saveGoal" data-name="יעד חיסכון" type="number" inputmode="decimal" min="0" max="100" value="${+st.saveGoal||''}" placeholder="למשל 15"><b>%</b></span><p class="hint">לא חובה.</p></div>
   </div></div>
+  <div class="panel" style="margin-top:18px"><div style="display:flex;align-items:center;justify-content:space-between;gap:14px"><div><b>הצעות של הסוכן באתר</b><div class="small mute">${st.agent!==false?'פעילות. פעם ביום הסוכן עובר על נתוני התקציב שלך ומכין הצעות באתר, גם בלי מיילים.':'כבויות. הסוכן לא יכין הצעות.'}</div></div>${tg('agent',st.agent!==false,'הצעות של הסוכן באתר')}</div></div>
   <h3 id="mails" style="font-size:22px;margin:34px 0 12px">המיילים שלי</h3>
   <div class="panel"><h3 style="margin-bottom:4px">הגדרות כלליות</h3><p class="small mute" style="margin:0 0 16px">חלות על כל המיילים.</p><div style="display:flex;align-items:center;justify-content:space-between;gap:14px"><div><b>שליחת מיילים</b><div class="small mute">${on?'פעילה. אפשר לעצור בכל רגע.':'כבויה. הבחירות שלך נשמרות, ושום מייל לא יישלח.'}</div></div>${tg('emailAuto',on,'שליחת מיילים')}</div>
    <div class="mset">
@@ -911,14 +914,14 @@ function undoPlan(p){
   toast('חזרת לחלוקה הקודמת',()=>planRestore(k,old,had));
 }
 function planCard(){
-  const p=planNow(),on=S.settings.emailAuto;
-  if(!p)return `<p class="small mute" style="margin:0 2px 14px">${on?'בשבוע האחרון של החודש הסוכן יכין הצעה לחודש הבא, לפי מה שהיה בחודשים הקודמים.':'הסוכן מכין הצעה לחודש הבא רק כששליחת המיילים פעילה.'}</p>`;
+  const p=planNow(),on=mode!=='local'&&S.settings.agent!==false;
+  if(!p)return `<p class="small mute" style="margin:0 2px 14px">${on?'בשבוע האחרון של החודש הסוכן יכין כאן הצעה לחודש הבא, לפי מה שהיה בחודשים הקודמים. לא צריך להפעיל מיילים.':mode==='local'?'הצעה לחודש הבא מוכנה רק למי שמחוברת עם חשבון Google.':'הפסקת את ההצעות של הסוכן. <a href="#settings">להפעיל שוב בהגדרות</a>'}</p>`;
   const mn=HM[+p.month.slice(5)-1],an=planAns(p),nt=planNoteOpen(p),P=+S.settings.maaserPct||0,rent=+S.settings.rent||0,inc=+p.income,liv=+p.living||0,sv=+p.save||0,maaser=inc*P/100,left=inc-rent-maaser-liv-sv,g=goalNow(),w=p.was||{};
   if(an==='no'&&!nt)return `<div class="panel nextm" style="margin:0 0 14px"><span class="ic3">${ic('bot',22)}</span><div><b>בחרת להשאיר את ${mn} כמו שהוא</b><div class="small mute">הסוכן ילמד מזה להצעה הבאה.</div></div><button class="ghost" data-plback>להציג שוב את ההצעה</button></div>`;
   const row=(n,sub,v,o={})=>`<div class="nr"><div><b>${n}</b>${o.lock?' '+ic('lock',14):''}${o.was!=null&&Math.round(o.was)!==Math.round(v)?'<span class="pill mint" style="margin-inline-start:8px">השתנה</span>':''}<div class="small mute">${sub}</div></div><b class="num">${ils(v)}</b></div>`;
   const before=month(shift(p.month,-1)).livIn,based=(p.basedOn||[]).map(k=>HM[+String(k).slice(5)-1]).filter(Boolean),a=(S.settings.plans||{})[p.month]||{};
   return `<div class="panel pc"><div class="gh"><span class="ic3">${ic('bot',24)}</span><div style="flex:1"><h3 style="margin:0;font-size:20px">הכנתי לך את ${mn}</h3><div class="small mute">${based.length?'לפי '+(based.length>1?based.slice(0,-1).join(', ')+' ו'+based[based.length-1]:based[0]):''}</div></div>${an==='ok'?`<span class="pill mint">${ic('check',13)} אישרת</span>`:`<span class="pill">${an==='again'?'הצעה מעודכנת, מחכה לאישור':'מחכה לאישור שלך'}</span>`}</div>
-   ${nt?`<div class="upd"><b>כתבת: ״${esc(nt.text)}״</b><div>${on?'הסוכן יעדכן את ההצעה בבדיקה הבאה, '+nextRun()+', ותקבלי התראה בפעמון.':'הסוכן יעדכן את ההצעה אחרי שתפעילי את שליחת המיילים.'}</div></div>`:p.say?`<div class="upd">${esc(p.say)}</div>`:''}
+   ${nt?`<div class="upd"><b>כתבת: ״${esc(nt.text)}״</b><div>${on?'הסוכן יעדכן את ההצעה בבדיקה הבאה, '+nextRun()+', ותקבלי התראה בפעמון.':'הסוכן יעדכן את ההצעה אחרי שתפעילי שוב את ההצעות בהגדרות.'}</div></div>`:p.say?`<div class="upd">${esc(p.say)}</div>`:''}
    <div class="pg"><div><h4>מה זיהיתי</h4>${p.findings.slice(0,4).map(f=>`<div class="fi"><span class="fic">${ic(TI[f.topic]||'info',18)}</span><div><b>${esc(f.title)}</b>${f.detail?`<div class="small mute">${esc(f.detail)}</div>`:''}${f.suggest?`<div class="sg">${ic('left',14)} ${esc(f.suggest)}</div>`:''}</div></div>`).join('')}</div>
    <div><h4>ההצעה ל${mn}</h4><div class="small mute" style="margin-bottom:4px">לפי הכנסה של ${ils(inc)}</div>${row('שכר דירה וקבועות','מההגדרות',rent)}${row('מעשר',P+'%, כמו שבחרת',maaser,{lock:1})}${row('קופת המחיה',before==null?'לפי מה שיצא בפועל':before!==liv?'במקום '+ils(before)+' בחודש שלפני':'כמו בחודש שלפני',liv,{was:w.living})}${sv||w.save?row(g?'ליעד: '+esc(g.n):'לחיסכון','מתוך מה שנשאר',sv,{was:w.save}):''}${row('נשאר',sv?'להוצאות משתנות ולחיסכון נוסף':'להוצאות משתנות ולחיסכון',left)}</div></div>
    ${planOpen?`<label class="small" for="pnT" style="display:block;margin-top:14px">מה השתנה או עומד להשתנות?</label><textarea id="pnT" rows="2" maxlength="300" placeholder="למשל: ב${mn} יש לי שתי חתונות"></textarea><div class="acts2" style="margin-top:10px"><button data-plsave>שמירה</button><button class="ghost" data-plx>ביטול</button></div>`
@@ -938,7 +941,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 function notes(){
   if(!ready)return[];
   const seen=(S.settings.mail||{}).seen||{},out=[],R=agentRem(),PG={maaser:'donate',living:'wallet',month:'month',goals:'goals',report:'month'};
-  for(const m of dueMails().out){
+  for(const m of dueMails(true).out){
     if(m.draft==='pending')out.push({key:'draft:'+S.log.draft.at,i:'pen',s:'טיוטה מחכה לאישור שלך',c:m.words.subject,go:'agent',cal:laterLink('draft')});
     else if(m.key!=='maaser:remind'){const x=sample(m.k,m.p,m);out.push({key:m.key,i:MT.find(t=>t.k===m.k).i,k:m.k,s:x.s,c:x.h+' '+x.c,go:PG[m.k],cal:m.p===100&&m.k==='maaser'?'':laterLink(m.k)})}}
   const Pl=planNow();if(Pl&&!planAns(Pl).match(/ok|no/)&&!planNoteOpen(Pl))out.push({key:'plan:'+Pl.month+':'+Pl.at,i:'bot',s:'הסוכן הכין הצעה ל'+HM[+Pl.month.slice(5)-1],c:String(Pl.findings[0]&&Pl.findings[0].title||''),go:'agent',cal:''});
@@ -957,7 +960,10 @@ function bellDlg(){
 }
 document.addEventListener('click',e=>{if(e.target.closest('[data-bell]'))bellDlg()});
 let logAll=false;
+/* She has seen the page that says the agent goes over her data. Before that, the agent does not read another user's data (agentOn in agent/lib.mjs). */
+function markAgent(){if(mode==='fb'&&ready&&!S.settings.agentSeen){S.settings.agentSeen=new Date().toISOString();persist('settings')}}
 function vAgent(){
+  setTimeout(markAgent,0);
   const st=S.settings,on=!!st.emailAuto,L=[...((S.log&&S.log.entries)||[])].sort((a,b)=>(b.at||'').localeCompare(a.at||'')),D=donSum(),c=calc(thisKey),mn=HM[now.getMonth()];
   const fmt=t=>{try{const d=new Date(t),n=dnum(new Date())-dnum(d);return(n===0?'היום':n===1?'אתמול':d.getDate()+'.'+(d.getMonth()+1))+', '+d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
   const RT={gentle:'תזכורת עדינה',end:'תזכורת לקראת סוף השנה',thanks:'מייל תודה',milestone:'אחוז מהמעשר',alert:'התראה על הוצאות',goal:'הגעה ליעד',report:'סיכום',none:'לא לשלוח'};
@@ -972,8 +978,8 @@ function vAgent(){
    :N?`<div><b>המייל הבא: ״${esc(x.s)}״</b><div class="small mute">${N.opt?'הסוכן יחליט '+(plan?'ב־'+day(plan.date):nextRun())+' אם זה זמן טוב לשלוח':'יישלח '+nextRun()}, ${N.draft?'כי אישרת את הטיוטה':x.w}${out.length>1?'. ועוד '+(out.length===2?'מייל אחד שמחכה':(out.length-1)+' מיילים שמחכים'):''}.</div></div><button class="ghost" data-nextpv>${ic('mail',16)} לראות את המייל</button><button class="ghost" data-hold="${esc(N.key)}">לא לשלוח</button>`
    :`<div><b>${Dr?'אין מייל אחר שמחכה':'אין מייל שמחכה'}</b><div class="small mute">${wait?'תזכורת המעשר הבאה אפשרית בעוד '+(wait.inDays===1?'יום':wait.inDays===2?'יומיים':wait.inDays+' ימים')+'.':'הסוכן ימשיך לבדוק פעם ביום.'}</div></div>`;
   return `<section class="band"><div class="wrap">
-  <div class="top"><div><h2>סוכן התראות</h2><p class="mute small" style="margin:6px 0 0">בודק פעם ביום ופועל רק כשיש סיבה.${S.log&&S.log.lastRun?' בדיקה אחרונה: '+esc(fmt(S.log.lastRun))+'.':' הסוכן עוד לא רץ בחשבון הזה.'}</p></div>
-   <span class="mpill">${on?'שליחת מיילים פעילה':'שליחת מיילים כבויה'}<button class="tgl ${on?'on':''}" data-tset="emailAuto" role="switch" aria-checked="${on}" aria-label="שליחת מיילים"></button></span></div>
+  <div class="top"><div><h2>סוכן התראות</h2><p class="mute small" style="margin:6px 0 0">פעם ביום הסוכן עובר על נתוני התקציב שלך, ומכין כאן הצעות והתראות. <a href="#settings">אפשר להפסיק בהגדרות</a>.${S.log&&S.log.lastRun?' בדיקה אחרונה: '+esc(fmt(S.log.lastRun))+'.':' הסוכן עוד לא רץ בחשבון הזה.'}</p></div>
+   <span class="mpill">לקבל גם מיילים<button class="tgl ${on?'on':''}" data-tset="emailAuto" role="switch" aria-checked="${on}" aria-label="שליחת מיילים"></button></span></div>
   ${planCard()}
   ${planNow()?'<h3 style="margin:30px 0 12px">המצב עכשיו</h3>':''}<div class="watch">
    ${card('maaser','heart','מעשר '+D.y,D.owedY&&leftY>=.5&&daysY<=14,D.owedY,ils(leftY),D.owedY&&leftY<.5?'כל המעשר של השנה נתרם':'נשאר לתרום · '+daysY+' ימים לסוף השנה',nowPct('maaser'),{week:'תזכורת כל שבוע','2weeks':'תזכורת כל שבועיים',month:'תזכורת פעם בחודש'}[Ma.freq]||stepRule(Ma))}
@@ -983,7 +989,7 @@ function vAgent(){
   <p class="small mute" style="margin:12px 2px 0">${more}. <a href="#settings">לבחור על מה, כמה ובאילו אחוזים</a></p>
   ${Dr?draftCard(Dr):''}${agentRem()?remCard(agentRem()):''}
   <div class="panel nextm"><span class="ic3 ${N&&on?'w':''}">${ic(on?'mail':'pause',22)}</span>${next}</div>
-  ${on&&plan?`<div class="panel nextm"><span class="ic3">${ic('cal',22)}</span><div><b>הסוכן קבע לבדוק שוב ב־${day(plan.date)}</b><div class="small mute">${esc(plan.why||'')}${plan.why?' ':''}אם משהו ישתנה לפני כן, הוא יבדוק קודם.</div></div></div>`:''}
+  ${plan?`<div class="panel nextm"><span class="ic3">${ic('cal',22)}</span><div><b>הסוכן קבע לבדוק שוב ב־${day(plan.date)}</b><div class="small mute">${esc(plan.why||'')}${plan.why?' ':''}אם משהו ישתנה לפני כן, הוא יבדוק קודם.</div></div></div>`:''}
   <div class="phead" style="margin:30px 0 12px"><h3 style="margin:0">מה הסוכן עשה</h3>${L.length>3?`<button class="ghost" data-logall style="min-height:40px">${logAll?'להציג פחות':'לכל היומן'}</button>`:''}</div>
   ${L.length?`<div class="log">${(logAll?L:L.slice(0,3)).map(e=>`<div class="li2"><span class="ic3">${ic(e.status==='sent'?'mail':e.action==='draft'?'pen':e.action==='reminder'?'bell':e.action==='plan'?'bot':'pause',20)}</span><div><b>${e.status==='sent'?'נשלח: '+esc(e.subject||'מייל'):e.status==='done'?(e.action==='plan'?'הוכנה הצעה ל'+esc(HM[+String(e.subject||'').slice(5)-1]||'חודש הבא'):e.action==='reminder'?'נקבעה תזכורת: '+esc(e.subject||''):'הוכנה טיוטה לאישור: '+esc(e.subject||'')):e.status==='stopped'?'המייל נעצר לפני השליחה':'לא נשלח מייל'}</b>${e.status==='sent'&&RT[e.route]?`<div class="why2">${RT[e.route]}</div>`:''}<details class="small mute" style="margin-top:2px"><summary>למה?</summary><div>${esc(e.why||'לא נרשמה סיבה.')}</div>${e.to?`<div>נשלח אל ${esc(e.to)}</div>`:''}${(e.considered||[]).map(c=>`<div><b>נשקל:</b> ${RT[c.route]||esc(c.route||'')}. ${esc(c.reason||'')}</div>`).join('')}${e.plan?`<div><b>הערה לבדיקה הבאה:</b> ${esc(e.plan)}</div>`:''}</details></div><span class="small mute when">${esc(fmt(e.at))}</span></div>`).join('')}</div>`
    :'<div class="empty">הסוכן עוד לא רץ. כל בדיקה שלו תופיע כאן: מה החליט, למה, ואם נשלח מייל.</div>'}
@@ -1327,7 +1333,7 @@ document.addEventListener('click',e=>{
   else if(b.dataset.vedit){const f=findItem(b.dataset.vedit);if(f)varDlg(f.i)}
   else if(b.dataset.pen){penEdit=b.dataset.pen;render();const i=$('#penIn');if(i){i.focus();i.select()}}
   else if(b.id==='maaserTgl')maaserToggle();
-  else if(b.dataset.tset){const k=b.dataset.tset;if(k==='emailAuto')emailToggle();else{const on=!(S.settings[k]!==false);setSetting(k,on,k==='mailUnread'?'מייל רק על מה שלא קראת באתר':'שקט בשבת וחג',v=>v?'מופעל':'כבוי')}}
+  else if(b.dataset.tset){const k=b.dataset.tset;if(k==='emailAuto')emailToggle();else{const on=!(S.settings[k]!==false);setSetting(k,on,k==='agent'?'הצעות של הסוכן באתר':k==='mailUnread'?'מייל רק על מה שלא קראת באתר':'שקט בשבת וחג',v=>v?'מופעל':'כבוי')}}
   else if(b.dataset.del){closeDlg();const f=findItem(b.dataset.del);if(!f)return;const{k,i:old}=f;if(editing===old.id)editing=null;editMonth(k,m=>m.items=m.items.filter(i=>i.id!==old.id));toast('נמחק',()=>editMonth(k,m=>m.items.push(old)))}
   else if(b.dataset.edit){editing=b.dataset.edit;render();const fm=document.querySelector('#addOut,#addIn,#addDon');if(fm){fm.scrollIntoView({block:'center'});const a=fm.querySelector('input[type=number]');a&&a.focus()}}
   else if(b.id==='cancelEd'){editing=null;render()}
